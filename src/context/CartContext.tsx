@@ -43,6 +43,14 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+
+const uniqueCartItems = (items: CartItem[]): CartItem[] => {
+  return Array.from(
+    new Map(items.map((item) => [item.productId, item])).values(),
+  );
+};
+
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const { data: session, isPending } = useSession();
 
@@ -74,7 +82,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       const result = await response.json();
 
-      setCart(result.data?.items ?? []);
+      setCart(uniqueCartItems(result.data?.items ?? []));
     } catch {
       setCart([]);
     } finally {
@@ -124,7 +132,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         throw new Error(result.message || "Failed to add to cart");
       }
 
-      setCart(result.data?.items ?? []);
+      setCart(uniqueCartItems(result.data?.items ?? []));
 
       toast.success("Added to cart successfully!");
     } catch (error) {
@@ -150,7 +158,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       throw new Error(result.message || "Failed to update quantity");
     }
 
-    setCart(result.data?.items ?? []);
+    setCart(uniqueCartItems(result.data?.items ?? []));
   };
 
   const totalPrice = cart.reduce((total, item) => total + item.subtotal, 0);
@@ -169,7 +177,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         throw new Error(result.message || "Failed to remove product");
       }
 
-      setCart(result.data?.items ?? []);
+      setCart(uniqueCartItems(result.data?.items ?? []));
 
       // toast.success("Product removed from cart.");
     } catch (error) {
