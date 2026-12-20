@@ -1,5 +1,6 @@
 "use client";
 
+import { useSession } from "@/lib/auth-client";
 import {
   createContext,
   useCallback,
@@ -9,7 +10,6 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { useSession } from "@/lib/auth-client";
 
 type CartItem = {
   productId: string;
@@ -28,12 +28,15 @@ type CartItem = {
 
 type CartContextType = {
   cart: CartItem[];
+  items: CartItem[];
   cartCount: number;
+  totalPrice: number;
   loading: boolean;
   refreshCart: () => Promise<void>;
   clearCart: () => Promise<void>;
-  addItem: (productId: string) => Promise<void>;
+  addItem: (productId: string, quantity?: number) => Promise<void>;
   removeItem: (productId: string) => Promise<void>;
+  updateItem: (productId: string, quantity: number) => Promise<void>;
 };
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -91,7 +94,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [refreshCart, isPending]);
 
   // Add product to cart
-  const addItem = async (productId: string) => {
+  const addItem = async (productId: string, quantity = 1) => {
     if (!userId) {
       toast.error("Please login first.");
       return;
@@ -111,7 +114,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         credentials: "include",
         body: JSON.stringify({
           productId,
-          quantity: 1,
+          quantity,
         }),
       });
 
@@ -131,6 +134,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const updateItem = async (productId: string, quantity: number) => {
+    const response = await fetch(`${API_URL}/api/cart/${productId}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({ quantity }),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "Failed to update quantity");
+    }
+
+    setCart(result.data?.items ?? []);
+  };
+
+  const totalPrice = cart.reduce((total, item) => total + item.subtotal, 0);
+
   // Remove product from cart
   const removeItem = async (productId: string) => {
     try {
@@ -147,7 +171,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       setCart(result.data?.items ?? []);
 
-      toast.success("Product removed from cart.");
+      // toast.success("Product removed from cart.");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Something went wrong",
@@ -186,11 +210,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     <CartContext.Provider
       value={{
         cart,
+        items: cart,
         cartCount,
+        totalPrice,
         loading,
         refreshCart,
         addItem,
         removeItem,
+        updateItem,
         clearCart,
       }}>
       {children}

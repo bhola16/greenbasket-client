@@ -49,9 +49,7 @@ export function Navbar() {
   const user = session?.user as AuthUser | undefined;
   const isLoggedIn = !!user;
 
-  const isCustomer =
-    isLoggedIn &&
-    (!user.role || user.role === "customer" || user.role === "user");
+  const isCustomer = isLoggedIn && user.role === "customer";
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -97,6 +95,15 @@ export function Navbar() {
     };
   }, []);
 
+  const scrollToHero = () => {
+    closeMenus();
+
+    document.getElementById("hero")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
   const handleLogout = async () => {
     try {
       setLoggingOut(true);
@@ -138,8 +145,15 @@ export function Navbar() {
         {/* Logo */}
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2"
-          onClick={closeMenus}>
+          onClick={(e) => {
+            if (window.location.pathname === "/") {
+              e.preventDefault();
+              scrollToHero();
+            } else {
+              closeMenus();
+            }
+          }}
+          className="flex shrink-0 items-center gap-2">
           <Image
             src="/images/hero/greenBasket.png"
             alt="GreenBasket Logo"
@@ -160,7 +174,14 @@ export function Navbar() {
             <Link
               key={link.href}
               href={link.href}
-              onClick={closeMenus}
+              onClick={(e) => {
+                if (link.name === "Home" && window.location.pathname === "/") {
+                  e.preventDefault();
+                  scrollToHero();
+                } else {
+                  closeMenus();
+                }
+              }}
               className="text-sm font-medium text-muted-foreground transition-colors hover:text-green-600">
               {link.name}
             </Link>
@@ -171,20 +192,22 @@ export function Navbar() {
         <div className="hidden items-center gap-4 md:flex">
           <ThemeToggle />
 
-          {/* Cart */}
-          <Link
-            href="/cart"
-            onClick={closeMenus}
-            aria-label={`Shopping cart, ${cartCount} items`}
-            className="relative rounded-md p-2 transition-colors hover:bg-muted">
-            <ShoppingCart className="size-5" />
+          {/* Cart - Customer Only */}
+          {isCustomer && (
+            <Link
+              href="/dashboard/customer/cart"
+              onClick={closeMenus}
+              aria-label={`Shopping cart, ${cartCount} items`}
+              className="relative rounded-md p-2 transition-colors hover:bg-muted">
+              <ShoppingCart className="size-5" />
 
-            {isCustomer && cartCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-green-600 px-1 text-xs font-semibold text-white">
-                {cartCount > 99 ? "99+" : cartCount}
-              </span>
-            )}
-          </Link>
+              {cartCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-green-600 px-1 text-xs font-semibold text-white">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
+            </Link>
+          )}
 
           {/* Authentication */}
           {isPending ? (
@@ -289,19 +312,22 @@ export function Navbar() {
         <div className="flex items-center gap-3 md:hidden">
           <ThemeToggle />
 
-          <Link
-            href="/cart"
-            onClick={closeMenus}
-            aria-label={`Shopping cart, ${cartCount} items`}
-            className="relative rounded-md p-2">
-            <ShoppingCart className="size-5" />
+          {/* Cart - Customer Only */}
+          {isCustomer && (
+            <Link
+              href="/dashboard/customer/cart"
+              onClick={closeMenus}
+              aria-label={`Shopping cart, ${cartCount} items`}
+              className="relative rounded-md p-2">
+              <ShoppingCart className="size-5" />
 
-            {isCustomer && cartCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-green-600 px-1 text-xs font-semibold text-white">
-                {cartCount > 99 ? "99+" : cartCount}
-              </span>
-            )}
-          </Link>
+              {cartCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-green-600 px-1 text-xs font-semibold text-white">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
+            </Link>
+          )}
 
           <button
             ref={mobileButtonRef}
@@ -329,7 +355,17 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                onClick={closeMenus}
+                onClick={(e) => {
+                  if (
+                    link.name === "Home" &&
+                    window.location.pathname === "/"
+                  ) {
+                    e.preventDefault();
+                    scrollToHero();
+                  } else {
+                    closeMenus();
+                  }
+                }}
                 className="rounded-md px-3 py-3 text-sm font-medium transition-colors hover:bg-muted hover:text-green-600">
                 {link.name}
               </Link>

@@ -1,7 +1,11 @@
-export const instant = false;
+import React from 'react';
 
-const CustomerPage = () => {
-  return <div>THis is store manager page</div>;
+const page = () => {
+  return (
+    <div>
+      customer page
+    </div>
+  );
 };
 
-export default CustomerPage;
+export default page;

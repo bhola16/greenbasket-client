@@ -16,8 +16,9 @@ export interface Product {
   updatedAt: string;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+// Get all products
 export const getAllProducts = async (
   category?: string,
   search?: string,
@@ -45,16 +46,32 @@ export const getAllProducts = async (
   return result.data;
 };
 
-export const getProductCategories = async (): Promise<string[]> => {
-  const res = await fetch(`${API_URL}/api/products/categories`, {
+// Get single product
+export const getProductById = async (id: string): Promise<Product> => {
+  const response = await fetch(`${API_URL}/api/products/${id}`, {
     cache: "no-store",
   });
 
-  const data = await res.json();
+  const result = await response.json();
 
-  if (!res.ok || !data.success) {
-    throw new Error(data.message || "Failed to fetch categories");
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Failed to fetch product.");
   }
 
-  return data.data;
+  return result.data;
+};
+
+// Get product categories
+export const getProductCategories = async (): Promise<string[]> => {
+  const response = await fetch(`${API_URL}/api/products/categories`, {
+    cache: "no-store",
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Failed to fetch categories.");
+  }
+
+  return result.data;
 };

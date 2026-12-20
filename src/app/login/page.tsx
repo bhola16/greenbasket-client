@@ -1,8 +1,9 @@
 "use client";
 
 import { Eye, EyeOff, Leaf, Loader2, Lock, Mail } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { FcGoogle } from "react-icons/fc";
 import { toast } from "sonner";
@@ -11,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
-import Image from "next/image";
 
 function getDashboardPath(role?: string) {
   switch (role) {
@@ -31,7 +31,8 @@ function getSafeRedirect(callbackUrl: string | null, role?: string) {
   if (
     callbackUrl &&
     callbackUrl.startsWith("/") &&
-    !callbackUrl.startsWith("//")
+    !callbackUrl.startsWith("//") &&
+    !callbackUrl.includes("\\")
   ) {
     return callbackUrl;
   }
@@ -40,7 +41,7 @@ function getSafeRedirect(callbackUrl: string | null, role?: string) {
 }
 
 function LoginForm() {
-  const router = useRouter();
+  
   const searchParams = useSearchParams();
 
   const [showPassword, setShowPassword] = useState(false);
@@ -52,8 +53,11 @@ function LoginForm() {
 
   const intendedRoute = searchParams.get("callbackUrl");
 
+  // Email and password login
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (loading || googleLoading) return;
 
     if (!email.trim() || !password) {
       toast.error("Please enter your email and password.");
@@ -70,37 +74,47 @@ function LoginForm() {
 
       if (error) {
         toast.error(error.message || "Login failed.");
+        setLoading(false);
         return;
       }
 
       if (!data?.user) {
         toast.error("Unable to retrieve account information.");
+        setLoading(false);
         return;
       }
 
       const role = data.user.role as string | undefined;
+      const destination = getSafeRedirect(intendedRoute, role);
 
       toast.success("Login successful!");
 
-      router.replace(getDashboardPath(role));
+      // Force a full-page navigation
+      window.location.replace(destination);
     } catch (error) {
       console.error("Login error:", error);
       toast.error("Login failed. Please try again.");
-    } finally {
       setLoading(false);
     }
   };
 
+  // Google login
   const handleGoogleLogin = async () => {
     try {
       setGoogleLoading(true);
 
-      await authClient.signIn.social({
+      const { error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: "/dashboard/",
+        callbackURL: getSafeRedirect(intendedRoute),
       });
+
+      if (error) {
+        toast.error(error.message || "Google login failed.");
+        setGoogleLoading(false);
+      }
     } catch (error) {
       console.error("Google login error:", error);
+
       toast.error("Google login failed. Please try again.");
       setGoogleLoading(false);
     }
@@ -112,9 +126,10 @@ function LoginForm() {
         {/* Left Panel */}
         <div className="relative hidden flex-col justify-between overflow-hidden bg-green-700 p-10 text-white md:flex">
           <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-green-500/30 blur-2xl" />
+
           <div className="absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-lime-400/20 blur-2xl" />
 
-          <Link href="/" className="flex items-center gap-3">
+          <Link href="/" className="relative flex items-center gap-3">
             <Image
               src="/images/greenbasket.png"
               alt="GreenBasket"
@@ -123,6 +138,7 @@ function LoginForm() {
               priority
               className="rounded-lg bg-white p-1"
             />
+
             <span className="text-2xl font-bold">GreenBasket</span>
           </Link>
 
@@ -163,7 +179,9 @@ function LoginForm() {
               </p>
             </div>
 
+            {/* Login Form */}
             <form onSubmit={handleLogin} className="space-y-5">
+              {/* Email */}
               <div className="space-y-2">
                 <Label htmlFor="email">Email Address</Label>
 
@@ -183,6 +201,7 @@ function LoginForm() {
                 </div>
               </div>
 
+              {/* Password */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="password">Password</Label>
@@ -224,6 +243,7 @@ function LoginForm() {
                 </div>
               </div>
 
+              {/* Login Button */}
               <Button
                 type="submit"
                 disabled={loading || googleLoading}
@@ -239,6 +259,7 @@ function LoginForm() {
               </Button>
             </form>
 
+            {/* Divider */}
             <div className="relative">
               <div className="absolute inset-0 flex items-center">
                 <span className="w-full border-t" />
@@ -251,6 +272,7 @@ function LoginForm() {
               </div>
             </div>
 
+            {/* Google Login */}
             <Button
               type="button"
               variant="outline"
@@ -265,10 +287,15 @@ function LoginForm() {
               Continue with Google
             </Button>
 
+            {/* Register */}
             <p className="text-center text-sm text-muted-foreground">
               Don&apos;t have an account?{" "}
               <Link
-                href="/register"
+                href={
+                  intendedRoute
+                    ? `/register?callbackUrl=${encodeURIComponent(intendedRoute)}`
+                    : "/register"
+                }
                 className="font-semibold text-green-700 hover:underline dark:text-green-400">
                 Register
               </Link>

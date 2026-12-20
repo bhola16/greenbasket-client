@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { getProductCategories } from "@/lib/shop-product-api";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 interface CategoryFilterProps {
@@ -14,39 +13,23 @@ const CategoryFilter = ({
   selectedCategory,
   onCategoryChange,
 }: CategoryFilterProps) => {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
   const [categories, setCategories] = useState<string[]>(["All"]);
 
-useEffect(() => {
-  const fetchCategories = async () => {
-    try {
-      const data = await getProductCategories();
-      setCategories(["All", ...data]);
-    } catch {
-      toast.error("Failed to load categories. Please try again.");
-    }
-  };
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const data = await getProductCategories();
+        setCategories(["All", ...data]);
+      } catch {
+        toast.error("Failed to load categories. Please try again.");
+      }
+    };
 
-  fetchCategories();
-}, []);
+    fetchCategories();
+  }, []);
 
   const handleCategoryChange = (category: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-
-    if (category === "All") {
-      params.delete("category");
-    } else {
-      params.set("category", category);
-    }
-
     onCategoryChange(category);
-
-    router.push(`${pathname}?${params.toString()}`, {
-      scroll: false,
-    });
   };
 
   return (

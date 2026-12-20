@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, ShoppingBasket } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import { Autoplay, EffectFade, Pagination } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
 
@@ -42,15 +42,21 @@ const slides = [
   },
 ];
 
-export function HeroSection() {
-  const [isMounted, setIsMounted] = useState(false);
+const subscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+export function HeroSection() {
+  const isMounted = useSyncExternalStore(
+    subscribe,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
 
   return (
-    <section className="relative overflow-hidden bg-green-50/80 dark:bg-green-950/10">
+    <section
+      id="hero"
+      className="relative scroll-mt-2 overflow-hidden bg-green-50/80 dark:bg-green-950/10">
       {isMounted ? (
         <Swiper
           modules={[Autoplay, EffectFade, Pagination]}
