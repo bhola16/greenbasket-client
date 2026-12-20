@@ -22,6 +22,15 @@ const nextConfig: NextConfig = {
     ],
   },
 
+  async rewrites() {
+    return [
+      {
+        source: "/backend/:path*",
+        destination: "https://greenbasket-server-eight.vercel.app/:path*",
+      },
+    ];
+  },
+
   turbopack: {
     rules: {
       "*.css": {

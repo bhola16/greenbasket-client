@@ -41,7 +41,8 @@ type CartContextType = {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+// const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_URL = "/backend"
 
 
 const uniqueCartItems = (items: CartItem[]): CartItem[] => {
@@ -101,8 +102,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timeout);
   }, [refreshCart, isPending]);
 
+
+
+
+
   // Add product to cart
   const addItem = async (productId: string, quantity = 1) => {
+    if (isPending) {
+      toast.info("Please wait while your session loads.");
+      return;
+    }
+
     if (!userId) {
       toast.error("Please login first.");
       return;
@@ -133,7 +143,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
 
       setCart(uniqueCartItems(result.data?.items ?? []));
-
       toast.success("Added to cart successfully!");
     } catch (error) {
       toast.error(
@@ -186,6 +195,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
       );
     }
   };
+
+
+useEffect(() => {
+  console.log("Session:", session);
+  console.log("Pending:", isPending);
+  console.log("User ID:", userId);
+  console.log("Role:", role);
+}, [session, isPending, userId, role]);
+
+
+
+
 
   // Clear customer's cart
   const clearCart = async () => {
