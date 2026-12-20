@@ -7,8 +7,8 @@ import { PackageOpen, Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import ProductCard from "./ProductCard";
 import CategoryFilter from "./ProductFilter";
+import ProductCard from "../shared/Product-Card";
 
 const ProductGrid = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -134,7 +134,8 @@ const ProductGrid = () => {
         /* Product Grid */
         <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3 ">
           {products.map((product) => (
-            <ProductCard key={product._id} product={product} />
+            // <ProductCard key={product._id} product={product} />
+            <ProductCard key={product._id} product={product} action="shop"/>
           ))}
         </div>
       )}

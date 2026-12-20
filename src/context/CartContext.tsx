@@ -13,7 +13,17 @@ import { useSession } from "@/lib/auth-client";
 
 type CartItem = {
   productId: string;
+  name: string;
+  image: string;
+  category: string;
+  unit: string;
+  price: number;
+  regularPrice: number;
+  discountedPrice: number | null;
+  storeName: string;
+  stockQuantity: number;
   quantity: number;
+  subtotal: number;
 };
 
 type CartContextType = {
@@ -21,7 +31,9 @@ type CartContextType = {
   cartCount: number;
   loading: boolean;
   refreshCart: () => Promise<void>;
-  clearCart: () => void;
+  clearCart: () => Promise<void>;
+  addItem: (productId: string) => Promise<void>;
+  removeItem: (productId: string) => Promise<void>;
 };
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -29,15 +41,18 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const { data: session } = useSession();
+  const { data: session, isPending } = useSession();
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(false);
 
   const user = session?.user;
+  const userId = user?.id;
+  const role = user?.role;
 
+  // Fetch customer's cart
   const refreshCart = useCallback(async () => {
-    if (!user) {
+    if (!userId || role !== "customer") {
       setCart([]);
       return;
     }
@@ -55,39 +70,129 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
 
       const result = await response.json();
-      const data = result?.data ?? result?.cart ?? result;
 
-      const items = Array.isArray(data)
-        ? data
-        : (data?.items ?? data?.products ?? []);
-
-      setCart(Array.isArray(items) ? items : []);
+      setCart(result.data?.items ?? []);
     } catch {
       setCart([]);
-      // toast.error("Unable to load cart.");
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [userId, role]);
 
+  // Load cart after login
   useEffect(() => {
+    if (isPending) return;
+
     const timeout = setTimeout(() => {
       void refreshCart();
     }, 0);
 
     return () => clearTimeout(timeout);
-  }, [refreshCart]);
+  }, [refreshCart, isPending]);
 
-  const cartCount = cart.reduce(
-    (total, item) => total + (Number(item.quantity) || 1),
-    0,
-  );
+  // Add product to cart
+  const addItem = async (productId: string) => {
+    if (!userId) {
+      toast.error("Please login first.");
+      return;
+    }
 
-  const clearCart = () => setCart([]);
+    if (role !== "customer") {
+      toast.error("Only customers can add products to cart.");
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/api/cart`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          productId,
+          quantity: 1,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to add to cart");
+      }
+
+      setCart(result.data?.items ?? []);
+
+      toast.success("Added to cart successfully!");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Something went wrong",
+      );
+    }
+  };
+
+  // Remove product from cart
+  const removeItem = async (productId: string) => {
+    try {
+      const response = await fetch(`${API_URL}/api/cart/${productId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to remove product");
+      }
+
+      setCart(result.data?.items ?? []);
+
+      toast.success("Product removed from cart.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Something went wrong",
+      );
+    }
+  };
+
+  // Clear customer's cart
+  const clearCart = async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/cart`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to clear cart");
+      }
+
+      setCart([]);
+
+      toast.success("Cart cleared successfully.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Something went wrong",
+      );
+    }
+  };
+
+  // Total quantity for navbar badge
+  const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
 
   return (
     <CartContext.Provider
-      value={{ cart, cartCount, loading, refreshCart, clearCart }}>
+      value={{
+        cart,
+        cartCount,
+        loading,
+        refreshCart,
+        addItem,
+        removeItem,
+        clearCart,
+      }}>
       {children}
     </CartContext.Provider>
   );
