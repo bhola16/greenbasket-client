@@ -26,7 +26,11 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/backend/:path*",
-        destination: "https://greenbasket-server-eight.vercel.app/:path*",
+        destination: `${
+          process.env.NODE_ENV === "development"
+            ? "http://localhost:5000"
+            : "https://greenbasket-server-eight.vercel.app"
+        }/:path*`,
       },
     ];
   },

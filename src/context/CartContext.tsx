@@ -197,17 +197,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
 
-useEffect(() => {
-  console.log("Session:", session);
-  console.log("Pending:", isPending);
-  console.log("User ID:", userId);
-  console.log("Role:", role);
-}, [session, isPending, userId, role]);
-
-
-
-
-
   // Clear customer's cart
   const clearCart = async () => {
     try {
