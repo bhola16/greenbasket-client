@@ -4,7 +4,8 @@ import {
   ShoppingBag,
   ArrowRight,
   ShieldCheck,
-  PackageCheck,
+  Clock,
+  Package,
 } from "lucide-react";
 
 export default function PaymentSuccessPage() {
@@ -30,33 +31,60 @@ export default function PaymentSuccessPage() {
         <div className="space-y-6 p-6 sm:p-8">
           <div className="text-center">
             <h2 className="text-xl font-semibold text-gray-900">
-              Your order is on its way!
+              Order Placed Successfully!
             </h2>
 
             <p className="mt-2 text-sm leading-relaxed text-gray-500">
-              Your payment has been received. You can check your order details
-              and track its progress from your dashboard.
+              Your payment has been received successfully. Your order is now
+              waiting for confirmation from the store manager.
             </p>
           </div>
 
-          {/* Status */}
-          <div className="space-y-4 rounded-2xl border border-green-100 bg-green-50 p-5">
+          {/* Payment and Order Status */}
+          <div className="space-y-4 rounded-2xl border border-gray-200 bg-gray-50 p-5">
+            {/* Payment Status */}
             <div className="flex items-center gap-3">
               <div className="rounded-full bg-green-100 p-2">
                 <ShieldCheck className="h-5 w-5 text-green-600" />
               </div>
-              <span className="font-medium text-green-800">
-                Payment received
-              </span>
+
+              <div>
+                <p className="text-xs text-gray-500">Payment Status</p>
+
+                <p className="font-medium text-green-700">Paid</p>
+              </div>
             </div>
 
+            <div className="border-t border-gray-200" />
+
+            {/* Order Status */}
             <div className="flex items-center gap-3">
-              <div className="rounded-full bg-green-100 p-2">
-                <PackageCheck className="h-5 w-5 text-green-600" />
+              <div className="rounded-full bg-amber-100 p-2">
+                <Clock className="h-5 w-5 text-amber-600" />
               </div>
-              <span className="font-medium text-green-800">
-                Order processing
-              </span>
+
+              <div>
+                <p className="text-xs text-gray-500">Order Status</p>
+
+                <p className="font-medium text-amber-700">Pending</p>
+              </div>
+            </div>
+
+            <div className="border-t border-gray-200" />
+
+            {/* Next Step */}
+            <div className="flex items-center gap-3">
+              <div className="rounded-full bg-blue-100 p-2">
+                <Package className="h-5 w-5 text-blue-600" />
+              </div>
+
+              <div>
+                <p className="text-xs text-gray-500">Next Step</p>
+
+                <p className="font-medium text-blue-700">
+                  Store Manager Confirmation
+                </p>
+              </div>
             </div>
           </div>
 

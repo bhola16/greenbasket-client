@@ -3,6 +3,7 @@ const BASE_URL = "/backend/api/orders";
 // Get customer orders
 export async function getCustomerOrders() {
   const res = await fetch(BASE_URL, {
+    method: "GET",
     credentials: "include",
     cache: "no-store",
   });
@@ -21,6 +22,9 @@ export async function cancelCustomerOrder(orderId: string) {
   const res = await fetch(`${BASE_URL}/${orderId}/cancel`, {
     method: "PATCH",
     credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
   });
 
   const data = await res.json();

@@ -3,9 +3,12 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL;
 export type OrderStatus =
   | "PENDING"
   | "CONFIRMED"
-  | "ACCEPTED"
-  | "REJECTED"
+  | "PROCESSING"
+  | "READY_FOR_DELIVERY"
+  | "OUT_FOR_DELIVERY"
   | "CANCELLED";
+
+export type ProductStatus = OrderStatus;
 
 export interface ManagerOrder {
   _id: string;
@@ -17,7 +20,7 @@ export interface ManagerOrder {
     address: string;
   };
 
-  item: {
+  items: {
     productId: string;
     storeId: string;
     name: string;
@@ -25,13 +28,17 @@ export interface ManagerOrder {
     quantity: number;
     price: number;
     subtotal: number;
-    status: OrderStatus;
-  };
+    status: ProductStatus;
+    updatedAt?: string;
+  }[];
 
   totalPrice: number;
   paymentStatus: "UNPAID" | "PAID" | "FAILED";
   orderStatus: OrderStatus;
   createdAt: string;
+  updatedAt?: string;
+
+  statusCounts: Record<ProductStatus, number>;
 }
 
 // Get manager orders
@@ -51,21 +58,24 @@ export const getManagerOrders = async (): Promise<ManagerOrder[]> => {
   return data.data;
 };
 
-// Accept or reject an individual product
+// Update individual product status
 export const updateManagerOrderStatus = async (
   orderId: string,
   productId: string,
-  status: "ACCEPTED" | "REJECTED",
+  status: ProductStatus,
 ) => {
   const response = await fetch(
-    `${API_URL}/api/orders/manager/${orderId}/items/${productId}/status`,
+    `${API_URL}/api/orders/manager/${orderId}/status`,
     {
       method: "PATCH",
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({
+        productId,
+        status,
+      }),
     },
   );
 
