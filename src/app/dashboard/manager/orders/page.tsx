@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Image from "next/image";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
-  ShoppingBag,
-  Clock,
   CheckCircle,
+  Clock,
   Package,
-  Truck,
   PackageCheck,
+  ShoppingBag,
+  Truck,
   XCircle,
 } from "lucide-react";
 
@@ -187,7 +187,7 @@ export default function ManagerOrdersPage() {
         <h1 className="text-2xl font-bold">Order Management</h1>
 
         <p className="text-sm text-muted-foreground">
-          Manage and update your store products.
+          Manage incoming orders and update product delivery status.{" "}
         </p>
       </div>
 
@@ -296,7 +296,14 @@ export default function ManagerOrdersPage() {
 
                           {/* Payment */}
                           <TableCell>
-                            <Badge className="bg-green-100 text-green-700">
+                            <Badge
+                              className={
+                                order.paymentStatus === "PAID"
+                                  ? "bg-green-100 text-green-700"
+                                  : order.paymentStatus === "FAILED"
+                                    ? "bg-red-100 text-red-700"
+                                    : "bg-yellow-100 text-yellow-700"
+                              }>
                               {order.paymentStatus}
                             </Badge>
                           </TableCell>
@@ -312,7 +319,7 @@ export default function ManagerOrdersPage() {
                           {/* Individual actions */}
                           <TableCell>
                             <div className="flex items-center gap-2">
-                              {next && (
+                              {next && order.paymentStatus === "PAID" && (
                                 <Button
                                   size="sm"
                                   disabled={updatingId !== null}
@@ -342,15 +349,21 @@ export default function ManagerOrdersPage() {
                                       "CANCELLED",
                                     )
                                   }>
-                                  Cancel
+                                  {updatingId === productKey
+                                    ? "Updating..."
+                                    : "Cancel"}
                                 </Button>
                               )}
 
-                              {!next && (
+                              {order.paymentStatus !== "PAID" ? (
+                                <span className="whitespace-nowrap text-sm text-muted-foreground">
+                                  Awaiting payment
+                                </span>
+                              ) : !next ? (
                                 <span className="whitespace-nowrap text-sm text-muted-foreground">
                                   No action
                                 </span>
-                              )}
+                              ) : null}
                             </div>
                           </TableCell>
                         </TableRow>

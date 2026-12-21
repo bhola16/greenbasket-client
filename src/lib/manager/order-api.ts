@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+const API_URL = "/backend";
 
 export type OrderStatus =
   | "PENDING"
@@ -52,7 +52,7 @@ export const getManagerOrders = async (): Promise<ManagerOrder[]> => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.message || "Failed to fetch orders");
+    throw new Error(data.message || "Failed to fetch orders.");
   }
 
   return data.data;
@@ -82,7 +82,7 @@ export const updateManagerOrderStatus = async (
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.message || "Failed to update product status");
+    throw new Error(data.message || "Failed to update product status.");
   }
 
   return data;
