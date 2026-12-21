@@ -1,5 +1,6 @@
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth";
+import { jwt } from "better-auth/plugins";
 import { MongoClient } from "mongodb";
 
 const client = new MongoClient(process.env.MONGODB_URI!);
@@ -27,11 +28,18 @@ export const auth = betterAuth({
         type: ["customer", "manager", "admin"],
         required: false,
         defaultValue: "customer",
-        input: true,
+        input: false,
+      },
+
+      status: {
+        type: ["active", "inactive"],
+        required: false,
+        defaultValue: "active",
+        input: false,
       },
     },
   },
-
+  plugins: [jwt()],
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID!,

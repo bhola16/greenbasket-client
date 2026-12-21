@@ -1,3 +1,4 @@
+
 export type StoreStatus = "pending" | "approved" | "rejected";
 
 export interface StoreApplication {
@@ -23,6 +24,7 @@ export const getStoreApplications = async (
 
   const res = await fetch(`${API_URL}/stores/applications${query}`, {
     cache: "no-store",
+    credentials: "include",
   });
 
   const result = await res.json();
@@ -42,6 +44,7 @@ export const updateStoreApplicationStatus = async (
 ): Promise<StoreApplication> => {
   const res = await fetch(`${API_URL}/stores/${storeId}/status`, {
     method: "PATCH",
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
     },
