@@ -41,6 +41,15 @@ export interface ManagerOrder {
   statusCounts: Record<ProductStatus, number>;
 }
 
+export class OrderApiError extends Error {
+  code: string;
+
+  constructor(message: string, code: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
 // Get manager orders
 export const getManagerOrders = async (): Promise<ManagerOrder[]> => {
   const response = await fetch(`${API_URL}/api/orders/manager`, {
@@ -52,7 +61,7 @@ export const getManagerOrders = async (): Promise<ManagerOrder[]> => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.message || "Failed to fetch orders.");
+    throw new OrderApiError(data.message || "Something went wrong.", data.code);
   }
 
   return data.data;
@@ -82,7 +91,7 @@ export const updateManagerOrderStatus = async (
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.message || "Failed to update product status.");
+    throw new OrderApiError(data.message || "Something went wrong.", data.code);
   }
 
   return data;

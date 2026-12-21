@@ -62,9 +62,11 @@ async function handleResponse<T>(response: Response): Promise<T> {
 }
 
 // Add product
+// Add product
 export async function createProduct(data: CreateProductInput) {
   const response = await fetch(`${API_URL}/api/products`, {
     method: "POST",
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
     },
@@ -93,6 +95,7 @@ export async function updateProduct(
     `${API_URL}/api/products/${encodeURIComponent(productId)}`,
     {
       method: "PATCH",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
       },
@@ -109,6 +112,7 @@ export async function deleteProduct(productId: string) {
     `${API_URL}/api/products/${encodeURIComponent(productId)}`,
     {
       method: "DELETE",
+      credentials: "include",
     },
   );
 

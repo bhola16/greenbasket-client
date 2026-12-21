@@ -1,8 +1,9 @@
 "use client";
 
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
 import { createProduct } from "@/lib/manager/product-api";
-import { ArrowLeft, ImagePlus, Loader2, Plus } from "lucide-react";
+import { ArrowLeft, ImagePlus, Loader2, Plus, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -57,6 +58,7 @@ export default function AddProductPage() {
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [isInactive, setIsInactive] = useState(false);
 
   // Load manager and approved store
   useEffect(() => {
@@ -75,10 +77,15 @@ export default function AddProductPage() {
 
         const response = await fetch(
           `${API_URL}/api/stores/my/${encodeURIComponent(email)}`,
-          { cache: "no-store" },
+          { cache: "no-store", credentials: "include" },
         );
 
         const result: ApiResponse<Store> = await response.json();
+
+        if (response.status === 403) {
+          setIsInactive(true);
+          return;
+        }
 
         if (!response.ok || !result.success) {
           throw new Error(result.message || "Failed to load your store.");
@@ -182,6 +189,38 @@ export default function AddProductPage() {
       </div>
     );
   }
+
+
+ if (isInactive) {
+   return (
+     <div className="flex min-h-[60vh] items-center justify-center p-4">
+       <Card className="w-full max-w-md text-center">
+         <CardHeader className="items-center">
+           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10">
+             <ShieldAlert className="h-7 w-7 text-destructive" />
+           </div>
+           <CardTitle className="text-2xl text-destructive">
+             Account Inactive
+           </CardTitle>
+
+           <CardDescription>
+             Your account has been deactivated. You cannot manage your store or
+             products until your account is reactivated by the admin.
+           </CardDescription>
+         </CardHeader>
+
+         <CardContent>
+           <Link
+             href="/dashboard/manager"
+             className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-green-700">
+             <ArrowLeft className="h-4 w-4" />
+             Back to Dashboard
+           </Link>
+         </CardContent>
+       </Card>
+     </div>
+   );
+ }
 
   if (!store) return null;
 

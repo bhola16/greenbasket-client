@@ -5,10 +5,12 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
+  ArrowLeft,
   CheckCircle,
   Clock,
   Package,
   PackageCheck,
+  ShieldAlert,
   ShoppingBag,
   Truck,
   XCircle,
@@ -25,14 +27,22 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 import {
   getManagerOrders,
+  OrderApiError,
   updateManagerOrderStatus,
   type ManagerOrder,
   type ProductStatus,
 } from "@/lib/manager/order-api";
+import Link from "next/link";
 
 // Status configuration
 const statusConfig: Record<
@@ -85,7 +95,7 @@ export default function ManagerOrdersPage() {
   const [orders, setOrders] = useState<ManagerOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-
+  const [isInactive, setIsInactive] = useState(false);
   // Load manager orders
   useEffect(() => {
     const loadOrders = async () => {
@@ -93,6 +103,14 @@ export default function ManagerOrdersPage() {
         const data = await getManagerOrders();
         setOrders(data);
       } catch (error) {
+        if (
+          error instanceof OrderApiError &&
+          error.code === "MANAGER_INACTIVE"
+        ) {
+          setIsInactive(true);
+          return;
+        }
+
         toast.error(
           error instanceof Error ? error.message : "Failed to load orders",
         );
@@ -125,10 +143,13 @@ export default function ManagerOrdersPage() {
 
       toast.success("Product status updated successfully.");
     } catch (error) {
+      if (error instanceof OrderApiError && error.code === "MANAGER_INACTIVE") {
+        setIsInactive(true);
+        return;
+      }
+
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to update product status",
+        error instanceof Error ? error.message : "Something went wrong.",
       );
     } finally {
       setUpdatingId(null);
@@ -179,6 +200,37 @@ export default function ManagerOrdersPage() {
       icon: XCircle,
     },
   ];
+
+   if (isInactive) {
+     return (
+       <div className="flex min-h-[60vh] items-center justify-center p-4">
+         <Card className="w-full max-w-md text-center">
+           <CardHeader className="items-center">
+             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10">
+               <ShieldAlert className="h-7 w-7 text-destructive" />
+             </div>
+             <CardTitle className="text-2xl text-destructive">
+               Account Inactive
+             </CardTitle>
+
+             <CardDescription>
+               Your account has been deactivated. You cannot manage your store
+               or products until your account is reactivated by the admin.
+             </CardDescription>
+           </CardHeader>
+
+           <CardContent>
+             <Link
+               href="/dashboard/manager"
+               className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-green-700">
+               <ArrowLeft className="h-4 w-4" />
+               Back to Dashboard
+             </Link>
+           </CardContent>
+         </Card>
+       </div>
+     );
+   }
 
   return (
     <div className="w-full min-w-0 space-y-6 p-4 md:p-6">

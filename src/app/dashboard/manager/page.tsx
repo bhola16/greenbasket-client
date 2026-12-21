@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
+  Banknote,
+  CheckCheck,
+  Clock,
+  Loader2,
   Package,
   PackageCheck,
-  AlertTriangle,
   PackageX,
+  ShieldAlert,
   ShoppingBag,
-  Clock,
-  CheckCheck,
-  Banknote,
-  Loader2,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
 import {
@@ -19,15 +20,22 @@ import {
   type ManagerOverview,
 } from "@/lib/manager/overview-api";
 
+import { Button } from "@/components/ui/button";
+import { requestAccountActivation } from "@/lib/manager/overview-api";
+import { Send } from "lucide-react";
+import { toast } from "sonner";
+
 export default function ManagerOverviewPage() {
   const { data: session, isPending } = authClient.useSession();
 
   const email = session?.user?.email;
 
   const [overview, setOverview] = useState<ManagerOverview | null>(null);
-
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const [requesting, setRequesting] = useState(false);
+  const [requested, setRequested] = useState(false);
 
   useEffect(() => {
     if (isPending) return;
@@ -52,6 +60,8 @@ export default function ManagerOverviewPage() {
       } catch (error) {
         if (controller.signal.aborted) return;
 
+        setOverview(null);
+
         setError(
           error instanceof Error ? error.message : "Failed to load overview.",
         );
@@ -69,6 +79,23 @@ export default function ManagerOverviewPage() {
     };
   }, [email, isPending]);
 
+  const handleActivationRequest = async () => {
+    try {
+      setRequesting(true);
+
+      const result = await requestAccountActivation();
+
+      setRequested(true);
+      toast.success(result.message);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to submit request.",
+      );
+    } finally {
+      setRequesting(false);
+    }
+  };
+
   if (isPending || loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
@@ -79,8 +106,31 @@ export default function ManagerOverviewPage() {
 
   if (error || !overview) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center text-red-600">
-        {error || "Overview not found."}
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="w-full max-w-md rounded-xl border border-red-200 bg-red-50 p-6 text-center">
+          <ShieldAlert className="mx-auto mb-3 size-10 text-red-600" />
+
+          <h2 className="text-xl font-semibold text-red-600">Access Denied</h2>
+
+          <p className="mt-2 text-sm text-red-600">
+            {error || "Overview not found."}
+          </p>
+
+          {error.toLowerCase().includes("inactive") && (
+            <Button
+              className="mt-4"
+              disabled={requesting || requested}
+              onClick={handleActivationRequest}>
+              {requesting ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Send className="size-4" />
+              )}
+
+              {requested ? "Request Pending" : "Request Account Activation"}
+            </Button>
+          )}
+        </div>
       </div>
     );
   }

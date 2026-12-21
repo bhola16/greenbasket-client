@@ -18,6 +18,7 @@ export const getManagerOverview = async (
     {
       method: "GET",
       cache: "no-store",
+      credentials: "include",
       signal,
     },
   );
@@ -30,9 +31,33 @@ export const getManagerOverview = async (
 
   const result = await response.json();
 
+  if (result.code === "MANAGER_INACTIVE") {
+    throw new Error(
+      "Your account is inactive. Please request account reactivation.",
+    );
+  }
+
   if (!response.ok || !result.success) {
-    throw new Error(result.message || "Failed to load manager overview.");
+    throw new Error(result.message || "Failed to load overview.");
   }
 
   return result.data;
+};
+
+export const requestAccountActivation = async () => {
+  const response = await fetch(
+    `${process.env.NEXT_PUBLIC_API_URL}/api/manager/request-activation`,
+    {
+      method: "POST",
+      credentials: "include",
+    },
+  );
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Failed to submit request.");
+  }
+
+  return result;
 };

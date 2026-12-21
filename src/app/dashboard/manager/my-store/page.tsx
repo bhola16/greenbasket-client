@@ -1,6 +1,5 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -8,29 +7,39 @@ import {
   Loader2,
   MapPin,
   Phone,
+  ShieldAlert,
   Store as StoreIcon,
 } from "lucide-react";
+
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { getCurrentSession } from "@/lib/auth-api";
+
+import type {
+  ApplyStoreInput,
+  Store,
+  UpdateStoreInput,
+} from "@/lib/manager/store-api";
+
 import {
   applyForStore,
   getMyStore,
   resubmitStoreApplication,
-} from "@/lib/manager/store-api";
-import type {
-  Store,
-  ApplyStoreInput,
-  UpdateStoreInput,
+  StoreApiError,
 } from "@/lib/manager/store-api";
 
-import { getStoreProducts } from "@/lib/manager/product-api";
 import type { Product } from "@/lib/manager/product-api";
+import { getStoreProducts } from "@/lib/manager/product-api";
 
 import StoreManagerProducts from "@/components/dashboard/store-manager-products";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+
 import {
   Card,
   CardContent,
@@ -38,6 +47,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -62,7 +72,25 @@ export default function MyStorePage() {
   const [submitting, setSubmitting] = useState(false);
   const [showApplicationForm, setShowApplicationForm] = useState(false);
   const [showResubmitForm, setShowResubmitForm] = useState(false);
+  const [isInactive, setIsInactive] = useState(false);
 
+  // Handle inactive manager errors
+  const handleInactiveManager = useCallback((error: unknown) => {
+    if (error instanceof StoreApiError && error.code === "MANAGER_INACTIVE") {
+      setIsInactive(true);
+      setStore(null);
+      setProducts([]);
+      setShowApplicationForm(false);
+      setShowResubmitForm(false);
+      setFormData(initialForm);
+
+      return true;
+    }
+
+    return false;
+  }, []);
+
+  // Load manager store and products
   const loadStore = useCallback(async (email: string) => {
     const currentStore = await getMyStore(email);
 
@@ -83,6 +111,7 @@ export default function MyStorePage() {
     }
   }, []);
 
+  // Initialize page
   useEffect(() => {
     let mounted = true;
 
@@ -99,34 +128,29 @@ export default function MyStorePage() {
 
         setManagerEmail(email);
 
-        try {
-          await loadStore(email);
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message.toLowerCase() : "";
-
-          // A missing store means the manager has not applied yet.
-          if (
-            message.includes("not found") ||
-            message.includes("no store") ||
-            message.includes("no application")
-          ) {
-            if (mounted) {
-              setStore(null);
-              setProducts([]);
-            }
-          } else {
-            throw error;
-          }
-        }
+        await loadStore(email);
       } catch (error) {
-        if (mounted) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : "Failed to load your store.",
-          );
+        if (!mounted) return;
+
+        if (handleInactiveManager(error)) return;
+
+        const message =
+          error instanceof Error ? error.message.toLowerCase() : "";
+
+        // Manager has not applied yet
+        if (
+          message.includes("not found") ||
+          message.includes("no store") ||
+          message.includes("no application")
+        ) {
+          setStore(null);
+          setProducts([]);
+          return;
         }
+
+        toast.error(
+          error instanceof Error ? error.message : "Failed to load your store.",
+        );
       } finally {
         if (mounted) setLoading(false);
       }
@@ -137,8 +161,9 @@ export default function MyStorePage() {
     return () => {
       mounted = false;
     };
-  }, [loadStore]);
+  }, [loadStore, handleInactiveManager]);
 
+  // Handle form input
   function handleInputChange(
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) {
@@ -150,8 +175,11 @@ export default function MyStorePage() {
     }));
   }
 
+  // Submit new store application
   async function handleApplicationSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (isInactive) return;
 
     if (!managerEmail) {
       toast.error("Your session could not be verified. Please log in again.");
@@ -187,6 +215,8 @@ export default function MyStorePage() {
 
       toast.success("Store application submitted successfully.");
     } catch (error) {
+      if (handleInactiveManager(error)) return;
+
       toast.error(
         error instanceof Error
           ? error.message
@@ -197,10 +227,11 @@ export default function MyStorePage() {
     }
   }
 
+  // Resubmit rejected application
   async function handleResubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!managerEmail || !store) return;
+    if (isInactive || !managerEmail || !store) return;
 
     if (
       !formData.storeName.trim() ||
@@ -231,6 +262,8 @@ export default function MyStorePage() {
 
       toast.success("Your application has been resubmitted.");
     } catch (error) {
+      if (handleInactiveManager(error)) return;
+
       toast.error(
         error instanceof Error
           ? error.message
@@ -241,14 +274,19 @@ export default function MyStorePage() {
     }
   }
 
+  // Refresh store information
   async function handleRefresh() {
-    if (!managerEmail) return;
+    if (isInactive || !managerEmail) return;
 
     try {
       setLoading(true);
+
       await loadStore(managerEmail);
+
       toast.success("Store information refreshed.");
     } catch (error) {
+      if (handleInactiveManager(error)) return;
+
       toast.error(
         error instanceof Error ? error.message : "Failed to refresh store.",
       );
@@ -257,6 +295,7 @@ export default function MyStorePage() {
     }
   }
 
+  // Loading
   if (loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
@@ -265,11 +304,44 @@ export default function MyStorePage() {
     );
   }
 
+  // Block inactive manager
+ if (isInactive) {
+   return (
+     <div className="flex min-h-[60vh] items-center justify-center p-4">
+       <Card className="w-full max-w-md text-center">
+         <CardHeader className="items-center">
+           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10">
+             <ShieldAlert className="h-7 w-7 text-destructive" />
+           </div>
+           <CardTitle className="text-2xl text-destructive">
+             Account Inactive
+           </CardTitle>
+
+           <CardDescription>
+             Your account has been deactivated. You cannot manage your store or
+             products until your account is reactivated by the admin.
+           </CardDescription>
+         </CardHeader>
+
+         <CardContent>
+           <Link
+             href="/dashboard/manager"
+             className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-green-700">
+             <ArrowLeft className="h-4 w-4" />
+             Back to Dashboard
+           </Link>
+         </CardContent>
+       </Card>
+     </div>
+   );
+ }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">My Store</h1>
+
           <p className="text-sm text-muted-foreground">
             Manage your store application and products.
           </p>
@@ -341,6 +413,7 @@ export default function MyStorePage() {
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle>{store.storeName}</CardTitle>
+
               <Badge variant="secondary">
                 <Clock className="mr-1 h-3 w-3" />
                 Pending Approval
@@ -358,10 +431,12 @@ export default function MyStorePage() {
               <span className="font-medium">Description:</span>{" "}
               {store.description || "Not provided"}
             </p>
+
             <p className="flex items-center gap-2">
               <MapPin className="h-4 w-4 text-muted-foreground" />
               {store.address}
             </p>
+
             <p className="flex items-center gap-2">
               <Phone className="h-4 w-4 text-muted-foreground" />
               {store.phone}
@@ -376,6 +451,7 @@ export default function MyStorePage() {
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle>{store.storeName}</CardTitle>
+
               <Badge variant="destructive">
                 <AlertCircle className="mr-1 h-3 w-3" />
                 Rejected
@@ -394,12 +470,14 @@ export default function MyStorePage() {
                 <p className="mb-1 text-sm font-semibold text-destructive">
                   Rejection reason
                 </p>
+
                 <p className="text-sm">{store.rejectionReason}</p>
               </div>
             )}
 
             {!showResubmitForm ? (
               <Button
+                type="button"
                 onClick={() => {
                   setFormData({
                     storeName: store.storeName,
@@ -407,6 +485,7 @@ export default function MyStorePage() {
                     address: store.address,
                     phone: store.phone,
                   });
+
                   setShowResubmitForm(true);
                 }}>
                 Edit Application
@@ -445,6 +524,7 @@ export default function MyStorePage() {
                     {store.storeName}
                     <CheckCircle2 className="h-5 w-5 text-green-600" />
                   </CardTitle>
+
                   <CardDescription>
                     Your store is approved and active.
                   </CardDescription>
@@ -479,6 +559,7 @@ export default function MyStorePage() {
 
               <div className="sm:col-span-2">
                 <p className="text-muted-foreground">Description</p>
+
                 <p className="font-medium">
                   {store.description || "No description provided."}
                 </p>
@@ -496,9 +577,11 @@ export default function MyStorePage() {
 interface StoreApplicationFormProps {
   formData: StoreFormData;
   submitting: boolean;
+
   onChange: (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => void;
+
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   submitLabel: string;
 }
@@ -514,6 +597,7 @@ function StoreApplicationForm({
     <form onSubmit={onSubmit} className="max-w-2xl space-y-4">
       <div className="space-y-2">
         <Label htmlFor="storeName">Store name *</Label>
+
         <Input
           id="storeName"
           name="storeName"
@@ -527,6 +611,7 @@ function StoreApplicationForm({
 
       <div className="space-y-2">
         <Label htmlFor="description">Description</Label>
+
         <Textarea
           id="description"
           name="description"
@@ -539,6 +624,7 @@ function StoreApplicationForm({
 
       <div className="space-y-2">
         <Label htmlFor="address">Store address *</Label>
+
         <Input
           id="address"
           name="address"
@@ -551,6 +637,7 @@ function StoreApplicationForm({
 
       <div className="space-y-2">
         <Label htmlFor="phone">Phone number *</Label>
+
         <Input
           id="phone"
           name="phone"
@@ -564,6 +651,7 @@ function StoreApplicationForm({
 
       <Button type="submit" disabled={submitting}>
         {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+
         {submitLabel}
       </Button>
     </form>
