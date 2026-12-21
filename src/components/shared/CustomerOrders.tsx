@@ -7,7 +7,6 @@ import {
   ChevronUp,
   Clock,
   CreditCard,
-  MapPin,
   Package,
   ReceiptText,
   RotateCw,
@@ -19,12 +18,14 @@ import {
   WalletCards,
   XCircle,
 } from "lucide-react";
+
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+
 import {
   Dialog,
   DialogContent,
@@ -33,12 +34,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+
 import {
   cancelCustomerOrder,
   getCustomerOrders,
 } from "@/lib/customer/customer-api";
+
+type ProductStatus = "CONFIRMED" | "ACCEPTED" | "REJECTED" | "CANCELLED";
+
+type OrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "CANCELLED";
 
 interface OrderItem {
   productId: string;
@@ -50,28 +62,38 @@ interface OrderItem {
   quantity: number;
   subtotal: number;
   storeName: string;
+  status?: ProductStatus;
 }
 
 interface Order {
   _id: string;
   userName: string;
+
   deliveryAddress: {
     customerName: string;
     contactNumber: string;
     address: string;
   };
+
   items: OrderItem[];
   totalPrice: number;
-  orderStatus: "PENDING" | "CONFIRMED" | "CANCELLED";
+  orderStatus: OrderStatus;
   paymentStatus: "UNPAID" | "PAID" | "FAILED";
   paymentMethod: string;
   createdAt: string;
 }
 
-type Filter = "ALL" | "PENDING" | "CONFIRMED" | "CANCELLED";
+type Filter = "ALL" | OrderStatus;
 type PaymentFilter = "ALL" | "PAID" | "UNPAID" | "FAILED";
 
-const filters: Filter[] = ["ALL", "PENDING", "CONFIRMED", "CANCELLED"];
+const filters: Filter[] = [
+  "ALL",
+  "PENDING",
+  "CONFIRMED",
+  "ACCEPTED",
+  "REJECTED",
+  "CANCELLED",
+];
 
 const paymentFilters: PaymentFilter[] = ["ALL", "PAID", "UNPAID", "FAILED"];
 
@@ -84,10 +106,12 @@ const formatDate = (date: string) =>
     year: "numeric",
   });
 
-const statusStyle = {
+const statusStyle: Record<OrderStatus, string> = {
   PENDING: "bg-amber-100 text-amber-700 border-amber-200",
-  CONFIRMED: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  CANCELLED: "bg-red-100 text-red-700 border-red-200",
+  CONFIRMED: "bg-blue-100 text-blue-700 border-blue-200",
+  ACCEPTED: "bg-emerald-100 text-emerald-700 border-emerald-200",
+  REJECTED: "bg-red-100 text-red-700 border-red-200",
+  CANCELLED: "bg-gray-100 text-gray-700 border-gray-200",
 };
 
 const paymentStyle = {
@@ -96,11 +120,33 @@ const paymentStyle = {
   FAILED: "bg-red-100 text-red-700 border-red-200",
 };
 
+const productStatusStyle: Record<ProductStatus, string> = {
+  ACCEPTED:
+    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
+
+  REJECTED:
+    "border-red-200 bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-400",
+
+  CONFIRMED:
+    "border-amber-200 bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
+
+  CANCELLED:
+    "border-gray-200 bg-gray-50 text-gray-700 dark:bg-gray-900 dark:text-gray-400",
+};
+
+const productStatusLabel: Record<ProductStatus, string> = {
+  CONFIRMED: "Awaiting Decision",
+  ACCEPTED: "Accepted",
+  REJECTED: "Rejected",
+  CANCELLED: "Cancelled",
+};
+
 export default function CustomerOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
+
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>("ALL");
 
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -131,7 +177,11 @@ export default function CustomerOrdersPage() {
   // Search and filter orders
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
-      const matchesStatus = filter === "ALL" || order.orderStatus === filter;
+      const matchesStatus =
+        filter === "ALL" ||
+        order.orderStatus === filter ||
+        ((filter === "ACCEPTED" || filter === "REJECTED") &&
+          order.items.some((item) => item.status === filter));
 
       const matchesPayment =
         paymentFilter === "ALL" || order.paymentStatus === paymentFilter;
@@ -230,6 +280,7 @@ export default function CustomerOrdersPage() {
       {/* Page Header */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-green-600 to-lime-500 p-4 text-white md:p-5">
         <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10" />
+
         <div className="absolute -bottom-20 right-20 h-44 w-44 rounded-full bg-white/10" />
 
         <div className="relative flex items-center justify-between gap-4">
@@ -413,6 +464,14 @@ export default function CustomerOrdersPage() {
           const canCancel =
             order.orderStatus === "PENDING" && order.paymentStatus === "UNPAID";
 
+          const acceptedCount = order.items.filter(
+            (item) => item.status === "ACCEPTED",
+          ).length;
+
+          const rejectedCount = order.items.filter(
+            (item) => item.status === "REJECTED",
+          ).length;
+
           return (
             <div
               key={order._id}
@@ -436,7 +495,7 @@ export default function CustomerOrdersPage() {
                   </div>
                 </div>
 
-                {/* Status Badges */}
+                {/* Order Status Badges */}
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge
                     variant="outline"
@@ -458,6 +517,7 @@ export default function CustomerOrdersPage() {
 
               {/* Order Overview */}
               <div className="space-y-4 p-5">
+                {/* Stores */}
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <Store size={16} className="text-emerald-600" />
 
@@ -505,66 +565,116 @@ export default function CustomerOrdersPage() {
                   </div>
                 </div>
 
+                {/* Manager Decision Summary */}
+                {order.paymentStatus === "PAID" && (
+                  <div className="flex flex-wrap gap-2">
+                    <Badge
+                      variant="outline"
+                      className="border-emerald-200 bg-emerald-100 text-emerald-700">
+                      <CheckCircle2 size={13} />
+                      Accepted: {acceptedCount}
+                    </Badge>
+
+                    <Badge
+                      variant="outline"
+                      className="border-red-200 bg-red-100 text-red-700">
+                      <XCircle size={13} />
+                      Rejected: {rejectedCount}
+                    </Badge>
+                  </div>
+                )}
+
                 {/* Expandable Details */}
                 {isExpanded && (
-                  <div className="space-y-4 rounded-xl border p-4">
-                    <h4 className="font-semibold">Ordered Products</h4>
+                  <div className="space-y-3">
+                    <div className="overflow-x-auto rounded-xl border">
+                      <table className="w-full text-left text-sm">
+                        <thead className="bg-muted/50">
+                          <tr className="border-b">
+                            <th className="p-3 font-semibold">Product</th>
+                            <th className="p-3 font-semibold">
+                              Quantity × Price
+                            </th>
+                            <th className="p-3 font-semibold">Order Status</th>
+                            <th className="p-3 font-semibold">Subtotal</th>
+                          </tr>
+                        </thead>
 
-                    {order.items.map((item, index) => (
-                      <div
-                        key={`${item.productId}-${index}`}
-                        className="flex items-center gap-3 border-b pb-3 last:border-0 last:pb-0">
-                        {item.image && (
-                          <Image
-                            src={item.image}
-                            alt={item.name}
-                            width={64}
-                            height={64}
-                            unoptimized
-                            className="h-16 w-16 rounded-xl border object-cover"
-                          />
-                        )}
+                        <tbody>
+                          {order.items.map((item, index) => {
+                            const status: ProductStatus =
+                              item.status ??
+                              (order.orderStatus === "CANCELLED"
+                                ? "CANCELLED"
+                                : "CONFIRMED");
 
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium">{item.name}</p>
+                            return (
+                              <tr
+                                key={`${item.productId}-${index}`}
+                                className="border-b last:border-0 hover:bg-muted/30">
+                                {/* Product */}
+                                <td className="p-3">
+                                  <div className="flex items-center gap-3">
+                                    {item.image && (
+                                      <Image
+                                        src={item.image}
+                                        alt={item.name}
+                                        width={64}
+                                        height={64}
+                                        unoptimized
+                                        className="h-16 w-16 rounded-lg border object-cover"
+                                      />
+                                    )}
 
-                          <p className="text-xs text-muted-foreground">
-                            {item.quantity} × {money(item.price)}
-                          </p>
-                        </div>
+                                    <div>
+                                      <p className="font-semibold">
+                                        {item.name}
+                                      </p>
 
-                        <p className="font-semibold">{money(item.subtotal)}</p>
-                      </div>
-                    ))}
+                                      <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                                        <Store size={14} />
+                                        {item.storeName}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </td>
 
-                    {/* Delivery Information */}
-                    <div className="flex items-start gap-3 border-t pt-4 text-sm">
-                      <MapPin
-                        size={18}
-                        className="mt-0.5 shrink-0 text-emerald-600"
-                      />
+                                {/* Quantity × Price */}
+                                <td className="whitespace-nowrap p-3 font-medium">
+                                  {item.quantity} × {money(item.price)}
+                                </td>
 
-                      <div className="space-y-1">
-                        <p className="font-semibold">Delivery Information</p>
+                                {/* Order Status */}
+                                <td className="p-3">
+                                  <Badge
+                                    variant="outline"
+                                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 ${productStatusStyle[status]}`}>
+                                    {status === "ACCEPTED" && (
+                                      <CheckCircle2 size={14} />
+                                    )}
+                                    {status === "REJECTED" && (
+                                      <XCircle size={14} />
+                                    )}
+                                    {status === "CONFIRMED" && (
+                                      <Clock size={14} />
+                                    )}
+                                    {status === "CANCELLED" && (
+                                      <XCircle size={14} />
+                                    )}
 
-                        <p className="font-medium">
-                          {order.deliveryAddress.customerName}
-                        </p>
+                                    {productStatusLabel[status]}
+                                  </Badge>
+                                </td>
 
-                        <p className="text-muted-foreground">
-                          {order.deliveryAddress.contactNumber}
-                        </p>
-
-                        <p className="text-muted-foreground">
-                          {order.deliveryAddress.address}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Payment Information */}
-                    <div className="flex items-center gap-2 border-t pt-3 text-sm">
-                      <CreditCard size={17} className="text-emerald-600" />
-                      Payment Method: {order.paymentMethod}
+                                {/* Subtotal */}
+                                <td className="whitespace-nowrap p-3 font-bold text-emerald-600">
+                                  {money(item.subtotal)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
                 )}
@@ -584,7 +694,7 @@ export default function CustomerOrdersPage() {
                     )}
                   </Button>
 
-                  {/* Cancel Only Pending and Unpaid Orders */}
+                  {/* Cancel Pending and Unpaid Orders */}
                   {canCancel && (
                     <Button
                       variant="outline"

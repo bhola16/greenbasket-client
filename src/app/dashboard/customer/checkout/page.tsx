@@ -2,12 +2,21 @@
 
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { useSearchParams } from "next/navigation";
 
 export default function CheckoutPage() {
   const [customerName, setCustomerName] = useState("");
   const [contactNumber, setContactNumber] = useState("");
   const [address, setAddress] = useState("");
   const [loading, setLoading] = useState(false);
+
+
+  const searchParams = useSearchParams();
+
+  const productId = searchParams.get("productId");
+  const quantity = Number(searchParams.get("quantity") || 1);
+
+  const isBuyNow = Boolean(productId);
 
   const handleCheckout = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -26,6 +35,13 @@ export default function CheckoutPage() {
             contactNumber,
             address,
           },
+
+          ...(isBuyNow && {
+            buyNow: {
+              productId,
+              quantity,
+            },
+          }),
         }),
       });
 

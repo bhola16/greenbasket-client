@@ -8,6 +8,7 @@ import {
   ShoppingCart,
   Store,
   XCircle,
+  Zap,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -81,6 +82,14 @@ export default function ProductDetailsPage() {
       active = false;
     };
   }, [id, isPending, session?.user?.id]);
+
+  const handleBuyNow = () => {
+    if (!product || !isCustomer || !isAvailable) return;
+
+    router.push(
+      `/dashboard/customer/checkout?productId=${product._id}&quantity=${quantity}`,
+    );
+  };
 
   // Add product to cart
   const handleAddToCart = async () => {
@@ -258,20 +267,26 @@ export default function ProductDetailsPage() {
                 </div>
               )}
 
-              {/* Add to Cart */}
-              <Button
-                className="w-full"
-                size="lg"
-                disabled={!isAvailable || adding}
-                onClick={handleAddToCart}>
-                <ShoppingCart className="mr-2 h-5 w-5" />
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  disabled={!isAvailable || adding}
+                  onClick={handleAddToCart}>
+                  <ShoppingCart className="mr-2 h-5 w-5" />
 
-                {adding
-                  ? "Adding..."
-                  : !isAvailable
-                    ? "Out of Stock"
-                    : "Add to Cart"}
-              </Button>
+                  {adding ? "Adding..." : "Add to Cart"}
+                </Button>
+
+                <Button
+                  size="lg"
+                  className="bg-green-600 text-white hover:bg-green-700"
+                  disabled={!isAvailable || adding}
+                  onClick={handleBuyNow}>
+                  <Zap className="mr-2 h-5 w-5" />
+                  Buy Now
+                </Button>
+              </div>
 
               {/* View Cart */}
               <Button
