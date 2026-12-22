@@ -1,6 +1,8 @@
 "use client";
 
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { apiFetch } from "@/lib/api-fetch";
 import { authClient } from "@/lib/auth-client";
 import { createProduct } from "@/lib/manager/product-api";
 import { ArrowLeft, ImagePlus, Loader2, Plus, ShieldAlert } from "lucide-react";
@@ -9,7 +11,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 interface Store {
   _id: string;
@@ -75,10 +76,10 @@ export default function AddProductPage() {
         const email = session.user.email;
         setManagerEmail(email);
 
-        const response = await fetch(
-          `${API_URL}/api/stores/my/${encodeURIComponent(email)}`,
-          { cache: "no-store", credentials: "include" },
-        );
+        const response = await apiFetch("/api/stores/my", {
+          method: "GET",
+          cache: "no-store",
+        });
 
         const result: ApiResponse<Store> = await response.json();
 
@@ -225,7 +226,7 @@ export default function AddProductPage() {
   if (!store) return null;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
+    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-2">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>

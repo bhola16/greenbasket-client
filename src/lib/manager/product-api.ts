@@ -1,3 +1,5 @@
+import { apiFetch } from "../api-fetch";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export type ProductStatus = "available" | "unavailable";
@@ -52,6 +54,12 @@ interface ApiResponse<T> {
 }
 
 async function handleResponse<T>(response: Response): Promise<T> {
+  const contentType = response.headers.get("content-type");
+
+  if (!contentType?.includes("application/json")) {
+    throw new Error(`Invalid API response. Status: ${response.status}`);
+  }
+
   const result: ApiResponse<T> = await response.json();
 
   if (!response.ok || !result.success) {
@@ -61,12 +69,10 @@ async function handleResponse<T>(response: Response): Promise<T> {
   return result.data;
 }
 
-// Add product
-// Add product
+// Add product - JWT required
 export async function createProduct(data: CreateProductInput) {
-  const response = await fetch(`${API_URL}/api/products`, {
+  const response = await apiFetch("/api/products", {
     method: "POST",
-    credentials: "include",
     headers: {
       "Content-Type": "application/json",
     },
@@ -76,26 +82,27 @@ export async function createProduct(data: CreateProductInput) {
   return handleResponse<Product>(response);
 }
 
-// Get products belonging to a store
+// Get store products - Public
 export async function getStoreProducts(storeId: string) {
   const response = await fetch(
     `${API_URL}/api/products/store/${encodeURIComponent(storeId)}`,
-    { cache: "no-store" },
+    {
+      cache: "no-store",
+    },
   );
 
   return handleResponse<Product[]>(response);
 }
 
-// Update product
+// Update product - JWT required
 export async function updateProduct(
   productId: string,
   data: UpdateProductInput,
 ) {
-  const response = await fetch(
-    `${API_URL}/api/products/${encodeURIComponent(productId)}`,
+  const response = await apiFetch(
+    `/api/products/${encodeURIComponent(productId)}`,
     {
       method: "PATCH",
-      credentials: "include",
       headers: {
         "Content-Type": "application/json",
       },
@@ -106,13 +113,12 @@ export async function updateProduct(
   return handleResponse<Product>(response);
 }
 
-// Delete product
+// Delete product - JWT required
 export async function deleteProduct(productId: string) {
-  const response = await fetch(
-    `${API_URL}/api/products/${encodeURIComponent(productId)}`,
+  const response = await apiFetch(
+    `/api/products/${encodeURIComponent(productId)}`,
     {
       method: "DELETE",
-      credentials: "include",
     },
   );
 

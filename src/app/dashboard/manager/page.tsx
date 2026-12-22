@@ -29,7 +29,7 @@ import Link from "next/link";
 export default function ManagerOverviewPage() {
   const { data: session, isPending } = authClient.useSession();
 
-  const email = session?.user?.email;
+  const userId = session?.user?.id;
 
   const [overview, setOverview] = useState<ManagerOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,47 +38,44 @@ export default function ManagerOverviewPage() {
   const [requesting, setRequesting] = useState(false);
   const [requested, setRequested] = useState(false);
 
-  useEffect(() => {
-    if (isPending) return;
+useEffect(() => {
+  if (isPending) return;
 
-    if (!email) {
-      setError("Please log in to view your overview.");
+  if (!userId) {
+    setError("Please log in to view your overview.");
+    setOverview(null);
+    setLoading(false);
+    return;
+  }
+
+  const controller = new AbortController();
+
+  const loadOverview = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await getManagerOverview(controller.signal);
+
+      setOverview(data);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+
       setOverview(null);
-      setLoading(false);
-      return;
-    }
-
-    const controller = new AbortController();
-
-    const loadOverview = async () => {
-      try {
-        setLoading(true);
-        setError("");
-
-        const data = await getManagerOverview(email, controller.signal);
-
-        setOverview(data);
-      } catch (error) {
-        if (controller.signal.aborted) return;
-
-        setOverview(null);
-
-        setError(
-          error instanceof Error ? error.message : "Failed to load overview.",
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+      setError(
+        error instanceof Error ? error.message : "Failed to load overview.",
+      );
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false);
       }
-    };
+    }
+  };
 
-    loadOverview();
+  loadOverview();
 
-    return () => {
-      controller.abort();
-    };
-  }, [email, isPending]);
+  return () => controller.abort();
+}, [userId, isPending]);
 
   const handleActivationRequest = async () => {
     try {

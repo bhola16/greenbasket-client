@@ -1,3 +1,5 @@
+import { apiFetch } from "@/lib/api-fetch";
+
 export interface ManagerOverview {
   totalProducts: number;
   availableProducts: number;
@@ -10,18 +12,13 @@ export interface ManagerOverview {
 }
 
 export const getManagerOverview = async (
-  email: string,
   signal?: AbortSignal,
 ): Promise<ManagerOverview> => {
-  const response = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/manager/overview?email=${encodeURIComponent(email)}`,
-    {
-      method: "GET",
-      cache: "no-store",
-      credentials: "include",
-      signal,
-    },
-  );
+  const response = await apiFetch("/api/manager/overview", {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
 
   const contentType = response.headers.get("content-type");
 
@@ -45,13 +42,9 @@ export const getManagerOverview = async (
 };
 
 export const requestAccountActivation = async () => {
-  const response = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/manager/request-activation`,
-    {
-      method: "POST",
-      credentials: "include",
-    },
-  );
+  const response = await apiFetch("/api/manager/request-activation", {
+    method: "POST",
+  });
 
   const result = await response.json();
 

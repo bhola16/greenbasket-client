@@ -41,7 +41,6 @@ function getSafeRedirect(callbackUrl: string | null, role?: string) {
 }
 
 function LoginForm() {
-  
   const searchParams = useSearchParams();
 
   const [showPassword, setShowPassword] = useState(false);

@@ -66,8 +66,10 @@ export default function ProductDetailsPage() {
           setQuantity(1);
         }
       } catch {
+        console.error("Product fetch error:", error);
+
         if (active) {
-          setError("Product not found.");
+          setError("Failed to load Product");
         }
       } finally {
         if (active) {

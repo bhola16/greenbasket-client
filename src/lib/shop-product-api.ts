@@ -1,3 +1,5 @@
+import { apiFetch } from "./api-fetch";
+
 export interface Product {
   _id: string;
   storeId: string;
@@ -48,7 +50,7 @@ export const getAllProducts = async (
 
 // Get single product
 export const getProductById = async (id: string): Promise<Product> => {
-  const response = await fetch(`${API_URL}/api/products/${id}`, {
+  const response = await apiFetch(`/api/products/${id}`, {
     cache: "no-store",
   });
 

@@ -12,14 +12,14 @@ export default function ProductNotFound() {
       <h1 className="text-4xl font-bold">Product Not Found</h1>
 
       <p className="mt-3 max-w-md text-muted-foreground">
-        The product you are looking for does not exist or may have been
-        removed from GreenBasket.
+        The product you are looking for does not exist or may have been removed
+        from GreenBasket.
       </p>
 
       <Button
+        nativeButton={false}
         className="mt-6 bg-green-700 hover:bg-green-800"
-        render={<Link href="/shop" />}
-      >
+        render={<Link href="/shop" />}>
         Back to Shop
       </Button>
     </main>

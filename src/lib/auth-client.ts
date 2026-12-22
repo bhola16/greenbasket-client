@@ -1,23 +1,12 @@
-// import { createAuthClient } from "better-auth/react";
-// import { inferAdditionalFields } from "better-auth/client/plugins";
-// import type { auth } from "@/lib/auth";
-
-// export const authClient = createAuthClient({
-//   baseURL: process.env.NEXT_PUBLIC_FRONTEND_URL,
-//   plugins: [inferAdditionalFields<typeof auth>()],
-// });
-
-// export const { signIn, signUp, signOut, useSession } = authClient;
-
 import { createAuthClient } from "better-auth/react";
-import { inferAdditionalFields } from "better-auth/client/plugins";
+import { inferAdditionalFields, jwtClient } from "better-auth/client/plugins";
 import type { auth } from "@/lib/auth";
 
 export const authClient = createAuthClient({
   fetchOptions: {
     credentials: "include",
   },
-  plugins: [inferAdditionalFields<typeof auth>()],
+  plugins: [inferAdditionalFields<typeof auth>(), jwtClient()],
 });
 
 export const { signIn, signUp, signOut, useSession } = authClient;

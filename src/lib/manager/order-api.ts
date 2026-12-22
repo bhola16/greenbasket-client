@@ -1,4 +1,4 @@
-const API_URL = "/backend";
+import { apiFetch } from "@/lib/api-fetch";
 
 export type OrderStatus =
   | "PENDING"
@@ -52,16 +52,18 @@ export class OrderApiError extends Error {
 
 // Get manager orders
 export const getManagerOrders = async (): Promise<ManagerOrder[]> => {
-  const response = await fetch(`${API_URL}/api/orders/manager`, {
+  const response = await apiFetch("/api/orders/manager", {
     method: "GET",
-    credentials: "include",
     cache: "no-store",
   });
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new OrderApiError(data.message || "Something went wrong.", data.code);
+    throw new OrderApiError(
+      data.message || "Something went wrong.",
+      data.code || "ORDER_FETCH_FAILED",
+    );
   }
 
   return data.data;
@@ -73,25 +75,24 @@ export const updateManagerOrderStatus = async (
   productId: string,
   status: ProductStatus,
 ) => {
-  const response = await fetch(
-    `${API_URL}/api/orders/manager/${orderId}/status`,
-    {
-      method: "PATCH",
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        productId,
-        status,
-      }),
+  const response = await apiFetch(`/api/orders/manager/${orderId}/status`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
     },
-  );
+    body: JSON.stringify({
+      productId,
+      status,
+    }),
+  });
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new OrderApiError(data.message || "Something went wrong.", data.code);
+    throw new OrderApiError(
+      data.message || "Something went wrong.",
+      data.code || "ORDER_UPDATE_FAILED",
+    );
   }
 
   return data;
