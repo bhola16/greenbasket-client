@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-fetch";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
@@ -9,7 +10,6 @@ export default function CheckoutPage() {
   const [contactNumber, setContactNumber] = useState("");
   const [address, setAddress] = useState("");
   const [loading, setLoading] = useState(false);
-
 
   const searchParams = useSearchParams();
 
@@ -23,12 +23,11 @@ export default function CheckoutPage() {
     setLoading(true);
 
     try {
-      const response = await fetch("/backend/api/payment/checkout", {
+      const response = await apiFetch("/api/payment/checkout", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        credentials: "include",
         body: JSON.stringify({
           deliveryAddress: {
             customerName,

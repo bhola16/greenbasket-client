@@ -1,11 +1,9 @@
-const BASE_URL = "/backend/api/orders";
+import { apiFetch } from "@/lib/api-fetch";
 
 // Get customer orders
 export async function getCustomerOrders() {
-  const res = await fetch(BASE_URL, {
+  const res = await apiFetch("/api/orders", {
     method: "GET",
-    credentials: "include",
-    cache: "no-store",
   });
 
   const data = await res.json();
@@ -14,17 +12,13 @@ export async function getCustomerOrders() {
     throw new Error(data.message || "Failed to load orders");
   }
 
-  return Array.isArray(data) ? data : data.data || data.orders || [];
+  return data.data || [];
 }
 
 // Cancel customer order
 export async function cancelCustomerOrder(orderId: string) {
-  const res = await fetch(`${BASE_URL}/${orderId}/cancel`, {
+  const res = await apiFetch(`/api/orders/${orderId}/cancel`, {
     method: "PATCH",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-    },
   });
 
   const data = await res.json();

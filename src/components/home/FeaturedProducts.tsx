@@ -64,19 +64,7 @@ export default function FeaturedProducts() {
       return;
     }
 
-    try {
-      await addItem(product._id);
-
-      toast.success(`${product.name} added to cart!`, {
-        description: "Continue exploring our fresh groceries.",
-      });
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to add product to cart.",
-      );
-    }
+    await addItem(product._id);
   };
 
   return (

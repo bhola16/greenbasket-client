@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCustomerOrders } from "@/lib/customer/customer-api";
+import { authClient } from "@/lib/auth-client";
 
 interface Order {
   _id: string;
@@ -50,14 +51,16 @@ const formatDate = (date: string) =>
   });
 
 export default function CustomerOverviewPage() {
+  const { data: session, isPending } = authClient.useSession();
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Fetch customer orders
   async function fetchOrders() {
+    setLoading(true);
+
     try {
       const orderList: Order[] = await getCustomerOrders();
-
       setOrders(orderList);
     } catch (error) {
       toast.error(
@@ -69,8 +72,16 @@ export default function CustomerOverviewPage() {
   }
 
   useEffect(() => {
+    if (isPending) return;
+
+    if (!session?.user?.id) {
+      setLoading(false);
+      return;
+    }
+
     void fetchOrders();
-  }, []);
+  }, [isPending, session?.user?.id]);
+
 
   // Dynamic statistics
   const stats = [
@@ -169,7 +180,7 @@ export default function CustomerOverviewPage() {
             <Button
               variant="outline"
               size="icon"
-              disabled={loading}
+              disabled={loading || isPending || !session?.user?.id}
               onClick={() => void fetchOrders()}
               aria-label="Refresh orders">
               <RotateCw size={16} className={loading ? "animate-spin" : ""} />
