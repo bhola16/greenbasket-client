@@ -6,6 +6,7 @@ import { Navbar } from "@/components/home/Navbar";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "sonner";
 import { CartProvider } from "@/context/CartContext";
+import AIAssistantWrapper from "@/components/shared/AIAssistantWrapper";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -35,6 +36,7 @@ export default function RootLayout({
           <CartProvider>
             <Navbar />
             {children}
+             <AIAssistantWrapper />
             <Toaster position="bottom-right" richColors closeButton />
           </CartProvider>
         </ThemeProvider>
