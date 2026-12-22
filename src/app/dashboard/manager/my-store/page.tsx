@@ -92,7 +92,7 @@ export default function MyStorePage() {
 
   // Load manager store and products
   const loadStore = useCallback(async (email: string) => {
-    const currentStore = await getMyStore(email);
+    const currentStore = await getMyStore();
 
     setStore(currentStore);
 
@@ -196,7 +196,6 @@ export default function MyStorePage() {
     }
 
     const payload: ApplyStoreInput = {
-      managerEmail,
       storeName: formData.storeName.trim(),
       description: formData.description.trim(),
       address: formData.address.trim(),
@@ -253,7 +252,6 @@ export default function MyStorePage() {
       setSubmitting(true);
 
       const updatedStore = await resubmitStoreApplication(
-        managerEmail,
         payload,
       );
 

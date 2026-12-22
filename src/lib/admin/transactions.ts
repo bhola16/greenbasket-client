@@ -1,3 +1,5 @@
+import { apiFetch } from "@/lib/api-fetch";
+
 export type PaymentStatus = "PAID" | "UNPAID" | "FAILED";
 
 export interface Transaction {
@@ -17,14 +19,14 @@ export async function getAdminTransactions(
 ): Promise<Transaction[]> {
   const query = status ? `?status=${status}` : "";
 
-  const res = await fetch(`/backend/api/transactions/admin${query}`, {
-    credentials: "include",
+  const res = await apiFetch(`/api/transactions/admin${query}`, {
+    method: "GET",
     cache: "no-store",
   });
 
   const data = await res.json();
 
-  if (!res.ok) {
+  if (!res.ok || !data.success) {
     throw new Error(data.message || "Failed to fetch transactions");
   }
 

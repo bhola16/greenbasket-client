@@ -1,3 +1,5 @@
+import { apiFetch } from "@/lib/api-fetch";
+
 export interface StoreManager {
   _id: string;
   name: string;
@@ -10,17 +12,15 @@ export interface StoreManager {
   activationRequestedAt?: string;
 }
 
+// Get all managers
 export const getManagers = async (
   signal?: AbortSignal,
 ): Promise<StoreManager[]> => {
-  const response = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/admin/managers`,
-    {
-      credentials: "include",
-      cache: "no-store",
-      signal,
-    },
-  );
+  const response = await apiFetch("/api/admin/managers", {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
 
   const result = await response.json();
 
@@ -31,19 +31,16 @@ export const getManagers = async (
   return result.data;
 };
 
+// Update manager status
 export const updateManagerStatus = async (
   id: string,
   status: "active" | "inactive",
 ): Promise<StoreManager> => {
-  const response = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/admin/managers/${id}/status`,
-    {
-      method: "PATCH",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    },
-  );
+  const response = await apiFetch(`/api/admin/managers/${id}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
 
   const result = await response.json();
 
@@ -54,15 +51,15 @@ export const updateManagerStatus = async (
   return result.data;
 };
 
+// Review activation request
 export const reviewActivationRequest = async (
   id: string,
   action: "approve" | "reject",
 ): Promise<StoreManager> => {
-  const response = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL}/api/admin/managers/${id}/activation-request`,
+  const response = await apiFetch(
+    `/api/admin/managers/${id}/activation-request`,
     {
       method: "PATCH",
-      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action }),
     },

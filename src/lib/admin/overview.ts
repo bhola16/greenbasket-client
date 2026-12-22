@@ -1,3 +1,5 @@
+import { apiFetch } from "@/lib/api-fetch";
+
 export interface AdminOverview {
   totalCustomers: number;
   totalStoreManagers: number;
@@ -10,14 +12,14 @@ export interface AdminOverview {
 }
 
 export async function getAdminOverview(): Promise<AdminOverview> {
-  const res = await fetch("/backend/api/admin/overview", {
-    credentials: "include",
+  const res = await apiFetch("/api/admin/overview", {
+    method: "GET",
     cache: "no-store",
   });
 
   const data = await res.json();
 
-  if (!res.ok) {
+  if (!res.ok || data.success === false) {
     throw new Error(data.message || "Failed to fetch overview");
   }
 

@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/api-fetch";
 
 export type StoreStatus = "pending" | "approved" | "rejected";
 
@@ -14,22 +15,20 @@ export interface StoreApplication {
   updatedAt: string;
 }
 
-const API_URL = `${process.env.NEXT_PUBLIC_API_URL}/api`;
-
 // Get all store applications
 export const getStoreApplications = async (
   status?: StoreStatus,
 ): Promise<StoreApplication[]> => {
   const query = status ? `?status=${status}` : "";
 
-  const res = await fetch(`${API_URL}/stores/applications${query}`, {
+  const res = await apiFetch(`/api/stores/applications${query}`, {
+    method: "GET",
     cache: "no-store",
-    credentials: "include",
   });
 
   const result = await res.json();
 
-  if (!res.ok || !result.success) {
+  if (!res.ok || result.success === false) {
     throw new Error(result.message || "Failed to load applications.");
   }
 
@@ -42,9 +41,8 @@ export const updateStoreApplicationStatus = async (
   status: StoreStatus,
   rejectionReason?: string,
 ): Promise<StoreApplication> => {
-  const res = await fetch(`${API_URL}/stores/${storeId}/status`, {
+  const res = await apiFetch(`/api/stores/${storeId}/status`, {
     method: "PATCH",
-    credentials: "include",
     headers: {
       "Content-Type": "application/json",
     },
@@ -56,7 +54,7 @@ export const updateStoreApplicationStatus = async (
 
   const result = await res.json();
 
-  if (!res.ok || !result.success) {
+  if (!res.ok || result.success === false) {
     throw new Error(result.message || "Failed to update application.");
   }
 
