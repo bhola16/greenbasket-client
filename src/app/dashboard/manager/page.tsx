@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { requestAccountActivation } from "@/lib/manager/overview-api";
 import { Send } from "lucide-react";
 import { toast } from "sonner";
+import Link from "next/link";
 
 export default function ManagerOverviewPage() {
   const { data: session, isPending } = authClient.useSession();
@@ -110,7 +111,17 @@ export default function ManagerOverviewPage() {
         <div className="w-full max-w-md rounded-xl border border-red-200 bg-red-50 p-6 text-center">
           <ShieldAlert className="mx-auto mb-3 size-10 text-red-600" />
 
-          <h2 className="text-xl font-semibold text-red-600">Access Denied</h2>
+          <div className="flex flex-col items-center gap-4">
+            <p className="text-xl font-semibold text-red-600">
+              Access Denied. Please apply for a store first.
+            </p>
+
+            <Link
+              href="/dashboard/manager/my-store"
+              className="rounded-lg bg-green-600 px-5 py-2.5 font-medium text-white transition-colors hover:bg-green-700">
+              Apply for a Store
+            </Link>
+          </div>
 
           <p className="mt-2 text-sm text-red-600">
             {error || "Overview not found."}

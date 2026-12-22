@@ -30,6 +30,12 @@ export const auth = betterAuth({
         defaultValue: "customer",
         input: false,
       },
+      requestedRole: {
+        type: ["customer", "manager"],
+        defaultValue: "customer",
+        required: false,
+        input: true,
+      },
 
       status: {
         type: ["active", "inactive"],
@@ -45,6 +51,20 @@ export const auth = betterAuth({
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
       prompt: "select_account",
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user) => {
+          return {
+            data: {
+              ...user,
+              role: user.requestedRole === "manager" ? "manager" : "customer",
+            },
+          };
+        },
+      },
     },
   },
 });

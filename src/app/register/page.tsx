@@ -77,7 +77,7 @@ export default function RegisterPage() {
         email: email.trim(),
         password,
         image: photoURL.trim() || undefined,
-        
+        requestedRole: role,
       });
 
       if (error) {
