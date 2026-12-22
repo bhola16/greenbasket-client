@@ -1,14 +1,59 @@
-import Link from "next/link";
+"use client";
+
 import {
-  CheckCircle2,
-  ShoppingBag,
   ArrowRight,
-  ShieldCheck,
+  CheckCircle2,
   Clock,
   Package,
+  ShieldCheck,
+  ShoppingBag,
 } from "lucide-react";
+import Link from "next/link";
 
-export default function PaymentSuccessPage() {
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+
+import { verifyPayment } from "@/lib/customer/payment-api";
+
+function PaymentSuccessContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const sessionId = searchParams.get("session_id");
+
+  const [verified, setVerified] = useState(false);
+
+  useEffect(() => {
+    const verify = async () => {
+      if (!sessionId) {
+        router.replace("/dashboard/customer/checkout");
+        return;
+      }
+
+      try {
+        const result = await verifyPayment(sessionId);
+
+        if (!result.verified) {
+          router.replace("/dashboard/customer/orders");
+          return;
+        }
+
+        setVerified(true);
+      } catch {
+        router.replace("/dashboard/customer/checkout");
+      }
+    };
+
+    verify();
+  }, [sessionId, router]);
+
+  if (!verified) {
+    return (
+      <main className="flex min-h-[80vh] items-center justify-center">
+        <p className="text-gray-500">Verifying your payment...</p>
+      </main>
+    );
+  }
+
   return (
     <main className="flex min-h-[80vh] items-center justify-center bg-green-50/50 px-4 py-12">
       <div className="w-full max-w-lg overflow-hidden rounded-3xl border border-green-100 bg-white shadow-xl">
@@ -111,5 +156,13 @@ export default function PaymentSuccessPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function PaymentSuccessPage() {
+  return (
+    <Suspense fallback={<p>Loading...</p>}>
+      <PaymentSuccessContent />
+    </Suspense>
   );
 }
