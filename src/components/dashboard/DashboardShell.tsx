@@ -8,6 +8,7 @@ import { authClient } from "@/lib/auth-client";
 import { PanelLeftOpen } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import AIAssistant from "../shared/ai-assistant";
 
 const SIDEBAR_WIDTH = 240;
 
@@ -40,7 +41,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     pathname === correctPath ||
     pathname.startsWith(`${correctPath}/`);
 
-    
   useEffect(() => {
     if (isPending) return;
 
@@ -92,6 +92,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         )}
 
         <div className="px-2 md:px-5">{children}</div>
+        <AIAssistant />
       </main>
     </div>
   );
