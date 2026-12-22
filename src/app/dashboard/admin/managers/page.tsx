@@ -3,7 +3,7 @@ import UsersTable from "@/components/shared/users-table";
 
 export default function AdminManagersPage() {
   return (
-    <div className="space-y-10">
+    <div className="space-y-10 mb-15">
       <div>
         <h1 className="text-2xl font-bold">User Management</h1>
 

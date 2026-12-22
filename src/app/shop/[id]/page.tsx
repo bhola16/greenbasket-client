@@ -112,19 +112,54 @@ export default function ProductDetailsPage() {
   };
 
   // Loading skeleton
+  // Loading skeleton
   if (isPending || !session?.user || loading) {
     return (
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-10">
-        <Skeleton className="h-8 w-40" />
+      <div className="mx-auto max-w-6xl px-4 py-10">
+        {/* Back to Shop */}
+        <Skeleton className="mb-6 h-6 w-32" />
 
         <div className="grid gap-8 md:grid-cols-2">
+          {/* Product Image */}
           <Skeleton className="aspect-square w-full rounded-xl" />
 
-          <div className="space-y-4">
+          {/* Product Information */}
+          <div className="space-y-5">
+            {/* Category */}
+            <Skeleton className="h-7 w-24 rounded-full" />
+
+            {/* Product Name */}
             <Skeleton className="h-10 w-3/4" />
-            <Skeleton className="h-8 w-1/2" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-12 w-full" />
+
+            {/* Price */}
+            <Skeleton className="h-8 w-40" />
+
+            {/* Store */}
+            <Skeleton className="h-6 w-48" />
+
+            {/* Availability */}
+            <Skeleton className="h-6 w-36" />
+
+            {/* Description */}
+            <div className="space-y-2">
+              <Skeleton className="h-6 w-28" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
+
+            {/* Quantity */}
+            <Skeleton className="h-5 w-20" />
+            <Skeleton className="h-10 w-32" />
+            <Skeleton className="h-4 w-40" />
+
+            {/* Action Buttons */}
+            <div className="grid grid-cols-2 gap-3">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+
+            <Skeleton className="h-10 w-full" />
           </div>
         </div>
       </div>

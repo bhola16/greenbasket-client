@@ -1,21 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import {
-  Users,
-  UserCog,
-  Store,
+  Clock,
+  LayoutDashboard,
   Package,
   ShoppingBag,
-  Clock,
+  Store,
   Truck,
+  UserCog,
+  Users,
   Wallet,
-  LayoutDashboard,
 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
-import { getAdminOverview, type AdminOverview } from "@/lib/admin/overview";
+import AdminDashboardSkeleton from "@/components/dashboard/AdminDashboardSkeleton";
 import { Card, CardContent } from "@/components/ui/card";
+import { getAdminOverview, type AdminOverview } from "@/lib/admin/overview";
 
 export default function AdminDashboard() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -90,6 +91,10 @@ export default function AdminDashboard() {
     },
   ];
 
+  if (loading) {
+    return <AdminDashboardSkeleton />;
+  }
+
   return (
     <div className="space-y-8 mb-5">
       {/* Header */}
@@ -99,9 +104,7 @@ export default function AdminDashboard() {
         </div>
 
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            Admin Dashboard
-          </h1>
+          <h1 className="text-3xl font-bold tracking-tight">Admin Dashboard</h1>
 
           <p className="text-muted-foreground">
             Overview of your GreenBasket marketplace.
@@ -117,8 +120,7 @@ export default function AdminDashboard() {
           {stats.map((stat) => (
             <Card
               key={stat.title}
-              className="transition-all hover:-translate-y-1 hover:shadow-md"
-            >
+              className="transition-all hover:-translate-y-1 hover:shadow-md">
               <CardContent className="space-y-4 p-5">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-muted-foreground">
@@ -131,11 +133,9 @@ export default function AdminDashboard() {
                 </div>
 
                 <p className="text-3xl font-bold tracking-tight">
-                  {loading
-                    ? "..."
-                    : stat.value == null
-                      ? "—"
-                      : `${stat.currency ? "৳" : ""}${stat.value.toLocaleString("en-BD")}`}
+                  {stat.value == null
+                    ? "—"
+                    : `${stat.currency ? "৳" : ""}${stat.value.toLocaleString("en-BD")}`}
                 </p>
               </CardContent>
             </Card>

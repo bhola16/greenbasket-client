@@ -3,7 +3,7 @@
 import { Loader2, Search, UserCheck, UserX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-
+import { useSession } from "@/lib/auth-client";
 import { getCustomers, updateCustomerStatus } from "@/lib/admin/customers-api";
 import { getAdmins, updateAdminStatus } from "@/lib/admin/admins-api";
 
@@ -55,6 +55,9 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+const { data: session } = useSession();
+const currentUserId = session?.user?.id;
+
 
   const title = role === "customer" ? "Customers" : "Admins";
   const label = role === "customer" ? "Customer" : "Admin";
@@ -224,20 +227,29 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={updatingId !== null}
+                      disabled={
+                        updatingId !== null ||
+                        (role === "admin" && user._id === currentUserId)
+                      }
                       onClick={() => {
                         setSelectedUser(user);
                         setDialogOpen(true);
                       }}>
-                      {updatingId === user._id ? (
-                        <Loader2 className="size-4 animate-spin" />
-                      ) : user.status === "active" ? (
-                        <UserX className="size-4" />
+                      {role === "admin" && user._id === currentUserId ? (
+                        "Your Account"
                       ) : (
-                        <UserCheck className="size-4" />
-                      )}
+                        <>
+                          {updatingId === user._id ? (
+                            <Loader2 className="size-4 animate-spin" />
+                          ) : user.status === "active" ? (
+                            <UserX className="size-4" />
+                          ) : (
+                            <UserCheck className="size-4" />
+                          )}
 
-                      {user.status === "active" ? "Deactivate" : "Activate"}
+                          {user.status === "active" ? "Deactivate" : "Activate"}
+                        </>
+                      )}
                     </Button>
                   </TableCell>
                 </TableRow>

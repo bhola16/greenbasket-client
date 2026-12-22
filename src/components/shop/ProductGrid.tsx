@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import ProductGridSkeleton from "./ProductGridSkeleton";
 import { getAllProducts, Product } from "@/lib/shop-product-api";
 import { PackageOpen, Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -32,35 +32,35 @@ const ProductGrid = () => {
   const hasFilters = search.trim() !== "" || category !== "All";
 
   // Fetch products
-  useEffect(() => {
-    let cancelled = false;
+useEffect(() => {
+  let cancelled = false;
 
-    const timer = setTimeout(async () => {
-      try {
-        setLoading(true);
-        setError("");
+  setLoading(true);
+  setError("");
 
-        const data = await getAllProducts(category, search);
+  const timer = setTimeout(async () => {
+    try {
+      const data = await getAllProducts(category, search);
 
-        if (!cancelled) {
-          setProducts(data);
-        }
-      } catch {
-        if (!cancelled) {
-          setError("Failed to load products.");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+      if (!cancelled) {
+        setProducts(data);
       }
-    }, 400);
+    } catch {
+      if (!cancelled) {
+        setError("Failed to load products.");
+      }
+    } finally {
+      if (!cancelled) {
+        setLoading(false);
+      }
+    }
+  }, 400);
 
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [category, search]);
+  return () => {
+    cancelled = true;
+    clearTimeout(timer);
+  };
+}, [category, search]);
 
   // Pagination
   const totalPages = Math.ceil(products.length / PRODUCTS_PER_PAGE);
@@ -172,22 +172,7 @@ const ProductGrid = () => {
 
       {/* Loading State */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 10 }).map((_, index) => (
-            <div key={index} className="overflow-hidden rounded-2xl border">
-              <Skeleton className="h-48 w-full rounded-none" />
-
-              <div className="space-y-3 p-4">
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-6 w-3/4" />
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="h-7 w-24" />
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-            </div>
-          ))}
-        </div>
+       <ProductGridSkeleton/>
       ) : error ? (
         <div className="rounded-2xl border bg-card p-8 text-center">
           <p className="text-destructive">{error}</p>

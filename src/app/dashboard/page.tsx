@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import Loading from "../loading";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -27,14 +28,5 @@ export default function DashboardPage() {
     }
   }, [session, isPending, router]);
 
-  return (
-    <div className="flex min-h-[60vh] items-center justify-center">
-      <div className="text-center">
-        <div className="mx-auto size-8 animate-spin rounded-full border-4 border-green-600 border-t-transparent" />
-        <p className="mt-3 text-sm text-muted-foreground">
-          Redirecting to your dashboard...
-        </p>
-      </div>
-    </div>
-  );
+  return <Loading />;
 }
