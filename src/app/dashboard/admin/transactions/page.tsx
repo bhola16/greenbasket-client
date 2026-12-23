@@ -8,8 +8,8 @@ import {
   Clock,
   CreditCard,
   Loader2,
-  RefreshCw,
   ReceiptText,
+  RefreshCw,
   Search,
   Wallet,
   X,
@@ -25,9 +25,16 @@ import {
   type Transaction,
 } from "@/lib/admin/transactions";
 
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -270,26 +277,36 @@ export default function TransactionsTable() {
   // API error
   if (error) {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-4 py-16 text-center">
-          <div className="rounded-full bg-red-500/10 p-4 text-red-600 dark:text-red-400">
-            <AlertCircle className="h-8 w-8" />
-          </div>
+      <div className="flex min-h-[70vh] items-center justify-center p-4">
+        <Card className="w-full max-w-md overflow-hidden text-center shadow-sm">
+          <CardHeader className="items-center space-y-3 px-6 pt-8 text-center">
+            <div className="relative mb-3">
+              <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-red-100 text-red-600 ring-8 ring-red-50 dark:bg-red-950 dark:text-red-400 dark:ring-red-950/50">
+                <AlertCircle className="size-12" strokeWidth={1.5} />
+              </div>
+            </div>
 
-          <div className="space-y-1">
-            <h2 className="text-xl font-semibold">
-              Failed to load transactions
-            </h2>
+            <CardTitle className="text-2xl">
+              Failed to Load Transactions
+            </CardTitle>
 
-            <p className="text-sm text-muted-foreground">{error}</p>
-          </div>
+            <CardDescription className="leading-relaxed">
+              {error.toLowerCase().includes("fetch")
+                ? "Failed to connect to the server. Please check your internet connection and try again."
+                : error}
+            </CardDescription>
+          </CardHeader>
 
-          <Button onClick={() => loadTransactions()}>
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Try Again
-          </Button>
-        </CardContent>
-      </Card>
+          <CardContent className="flex justify-center">
+            <Button
+              onClick={() => loadTransactions()}
+              className="gap-2 bg-green-600 hover:bg-green-700">
+              <RefreshCw className="size-4" />
+              Try Again
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 

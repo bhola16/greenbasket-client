@@ -256,9 +256,12 @@ export default function MyStorePage() {
 
         if (handleInactiveManager(err)) return;
 
-        setError(
-          err instanceof Error ? err.message : "Failed to load your store.",
-        );
+        const message =
+          err instanceof Error ? err.message : "Failed to load your store.";
+
+        setError(message);
+
+        toast.error(message);
       } finally {
         if (mounted) {
           setLoading(false);
@@ -383,6 +386,7 @@ export default function MyStorePage() {
 
     try {
       setRefreshing(true);
+      setError("");
 
       await loadStore();
 
@@ -390,9 +394,12 @@ export default function MyStorePage() {
     } catch (err) {
       if (handleInactiveManager(err)) return;
 
-      toast.error(
-        err instanceof Error ? err.message : "Failed to refresh store.",
-      );
+      const message =
+        err instanceof Error ? err.message : "Failed to refresh store.";
+
+      setError(message);
+
+      toast.error(message);
     } finally {
       setRefreshing(false);
     }
@@ -424,7 +431,9 @@ export default function MyStorePage() {
           </CardHeader>
 
           <CardContent>
-            <Button render={<Link href="/dashboard/manager" />}>
+            <Button
+              nativeButton={false}
+              render={<Link href="/dashboard/manager" />}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               Back to Dashboard
             </Button>
@@ -434,30 +443,40 @@ export default function MyStorePage() {
     );
   }
 
-  // API error
+  // API error / Failed to fetch UI
   if (error) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center p-4">
-        <Card className="w-full max-w-md text-center">
+        <Card className="relative w-full max-w-md overflow-hidden text-center">
           <CardHeader className="items-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-              <AlertCircle className="h-8 w-8 text-destructive" />
+            <div className="mx-auto flex ring-8 h-20 w-20 items-center justify-center rounded-full bg-red-100 text-red-600 ring-red-50 dark:bg-red-950 dark:text-red-400 dark:ring-red-950/50 ">
+              <AlertCircle className="h-10 w-10" />
             </div>
 
-            <CardTitle className="text-xl">Unable to Load Store</CardTitle>
+            <CardTitle className="text-2xl">Failed to Load Store</CardTitle>
 
-            <CardDescription>{error}</CardDescription>
+            <CardDescription className="leading-relaxed">
+              {error.toLowerCase().includes("fetch")
+                ? "Unable to connect to the server. Please check your internet connection and try again."
+                : error}
+            </CardDescription>
           </CardHeader>
 
           <CardContent className="flex flex-wrap justify-center gap-3">
             <Button
               variant="outline"
+              nativeButton={false}
               render={<Link href="/dashboard/manager" />}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               Dashboard
             </Button>
 
-            <Button onClick={() => setRetryCount((previous) => previous + 1)}>
+            <Button
+              type="button"
+              onClick={() => {
+                setError("");
+                setRetryCount((previous) => previous + 1);
+              }}>
               <RotateCw className="mr-2 h-4 w-4" />
               Try Again
             </Button>
@@ -677,7 +696,7 @@ export default function MyStorePage() {
                   </div>
                 </div>
 
-                <Badge className="bg-green-600 text-white p-3 hover:bg-green-700">
+                <Badge className="bg-green-600 p-3 text-white hover:bg-green-700">
                   <CheckCircle2 className="mr-1 h-3 w-3" />
                   Approved
                 </Badge>

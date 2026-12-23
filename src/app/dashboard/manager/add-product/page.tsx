@@ -1,11 +1,6 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
-
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -14,23 +9,28 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { apiFetch } from "@/lib/api-fetch";
 import { authClient } from "@/lib/auth-client";
 import { createProduct } from "@/lib/manager/product-api";
 
 import {
+  AlertCircle,
   ArrowLeft,
-  ImagePlus,
-  Loader2,
-  Plus,
-  ShieldAlert,
-  Store as StoreIcon,
-  Package,
   CircleDollarSign,
   ImageOff,
+  ImagePlus,
+  Loader2,
+  Package,
+  Plus,
   RotateCw,
-  AlertCircle,
+  ShieldAlert,
+  Store as StoreIcon,
 } from "lucide-react";
 
 interface Store {
@@ -387,38 +387,48 @@ export default function AddProductPage() {
     );
   }
 
-  // API error state
+  // API error / Failed to fetch UI
   if (error || !store) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center p-4">
-        <Card className="w-full max-w-md text-center">
-          <CardHeader className="items-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-              <AlertCircle className="h-8 w-8 text-destructive" />
+        <Card className="w-full max-w-md overflow-hidden text-center shadow-sm">
+          {/* <div className="h-1 w-full bg-red-500" /> */}
+
+          <CardHeader className="items-center space-y-3 px-6 pt-8 text-center">
+            <div className="relative mb-3">
+              <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-red-100 text-red-600 ring-8 ring-red-50 dark:bg-red-950 dark:text-red-400 dark:ring-red-950/50">
+                <AlertCircle className="size-12" strokeWidth={1.5} />
+              </div>
             </div>
 
-            <CardTitle className="text-xl">Unable to Load Store</CardTitle>
+            <CardTitle className="text-2xl">Unable to Load Store</CardTitle>
 
-            <CardDescription>
-              {error || "Store information is not available."}
+            <CardDescription className="leading-relaxed">
+              {error.toLowerCase().includes("fetch")
+                ? "Failed to connect to the server. Please check your internet connection and try again."
+                : error || "Store information is not available."}
             </CardDescription>
           </CardHeader>
 
           <CardContent className="flex flex-wrap justify-center gap-3">
-            <Link
-              href="/dashboard/manager/my-store"
-              className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted">
-              <ArrowLeft className="h-4 w-4" />
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link href="/dashboard/manager/my-store" />}>
+              <ArrowLeft className="size-4" />
               My Store
-            </Link>
+            </Button>
 
-            <button
-              type="button"
-              onClick={() => setRetryCount((prev) => prev + 1)}
-              className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700">
-              <RotateCw className="h-4 w-4" />
+            <Button
+              className="bg-green-600 hover:bg-green-700"
+              onClick={() => {
+                setError("");
+                setLoading(true);
+                setRetryCount((prev) => prev + 1);
+              }}>
+              <RotateCw className="size-4" />
               Try Again
-            </button>
+            </Button>
           </CardContent>
         </Card>
       </div>

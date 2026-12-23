@@ -2,6 +2,7 @@
 
 import {
   AlertCircle,
+  BarChart3,
   Clock,
   LayoutDashboard,
   Package,
@@ -17,12 +18,81 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
 import AdminDashboardSkeleton from "@/components/dashboard/AdminDashboardSkeleton";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 import { getAdminOverview, type AdminOverview } from "@/lib/admin/overview";
+
+// Chart colors
+const STATUS_COLORS: Record<string, string> = {
+  PENDING: "#eab308",
+  CONFIRMED: "#3b82f6",
+  PROCESSING: "#f97316",
+  READY_FOR_DELIVERY: "#a855f7",
+  OUT_FOR_DELIVERY: "#06b6d4",
+  DELIVERED: "#16a34a",
+  COMPLETED: "#16a34a",
+  CANCELLED: "#ef4444",
+};
+
+const formatStatus = (status: string) =>
+  status
+    .toLowerCase()
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+
+const formatMonth = (month: string) => {
+  const [year, monthNumber] = month.split("-").map(Number);
+
+  return new Date(year, monthNumber - 1, 1).toLocaleDateString("en-US", {
+    month: "short",
+    year: "2-digit",
+  });
+};
+
+const formatCurrency = (value: number) =>
+  `৳${value.toLocaleString("en-BD", {
+    maximumFractionDigits: 2,
+  })}`;
+
+// Reusable chart empty state
+function ChartEmptyState() {
+  return (
+    <div className="flex h-64 flex-col items-center justify-center gap-3 text-center">
+      <div className="rounded-full bg-muted p-4">
+        <BarChart3 className="size-7 text-muted-foreground" />
+      </div>
+
+      <p className="text-sm text-muted-foreground">
+        No analytics data available yet.
+      </p>
+    </div>
+  );
+}
 
 export default function AdminDashboard() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -120,7 +190,19 @@ export default function AdminDashboard() {
     },
   ];
 
-  // Loading skeleton
+  // Prepare chart data
+  const monthlyData = (overview?.monthlyAnalytics ?? []).map((item) => ({
+    ...item,
+    label: formatMonth(item.month),
+  }));
+
+  const statusData = (overview?.orderStatusDistribution ?? []).map((item) => ({
+    ...item,
+    label: formatStatus(item.status),
+    color: STATUS_COLORS[item.status] ?? "#64748b",
+  }));
+
+  // Loading state
   if (loading) {
     return <AdminDashboardSkeleton />;
   }
@@ -128,29 +210,40 @@ export default function AdminDashboard() {
   // API error
   if (error && !overview) {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-4 py-16 text-center">
-          <div className="rounded-full bg-destructive/10 p-4 text-destructive">
-            <AlertCircle className="size-8" />
-          </div>
+      <div className="flex min-h-[70vh] items-center justify-center p-4">
+        <Card className="w-full max-w-md overflow-hidden text-center shadow-sm">
 
-          <div className="space-y-2">
-            <h2 className="text-xl font-semibold">Failed to load dashboard</h2>
+          <CardHeader className="items-center space-y-3 px-6 pt-8 text-center">
+            <div className="relative mb-3">
+              <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-red-100 text-red-600 ring-8 ring-red-50 dark:bg-red-950 dark:text-red-400 dark:ring-red-950/50">
+                <AlertCircle className="size-12" strokeWidth={1.5} />
+              </div>
+            </div>
 
-            <p className="text-sm text-muted-foreground">{error}</p>
-          </div>
+            <CardTitle className="text-2xl">Failed to Load Dashboard</CardTitle>
 
-          <Button onClick={() => loadOverview()}>
-            <RefreshCw className="size-4" />
-            Try Again
-          </Button>
-        </CardContent>
-      </Card>
+            <CardDescription className="leading-relaxed">
+              {error.toLowerCase().includes("fetch")
+                ? "Failed to connect to the server. Please check your internet connection and try again."
+                : error}
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="flex justify-center">
+            <Button
+              onClick={() => loadOverview()}
+              className="gap-2 bg-green-600 hover:bg-green-700">
+              <RefreshCw className="size-4" />
+              Try Again
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
   return (
-    <div className="sm:mb-15 space-y-8">
+    <div className="space-y-8 sm:mb-15">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
@@ -163,8 +256,8 @@ export default function AdminDashboard() {
               Admin Dashboard
             </h1>
 
-            <p className="text-sm text-muted-foreground sm:text-base">
-              Overview of your GreenBasket marketplace.
+            <p className="text-sm text-muted-foreground">
+              Overview and analytics of your GreenBasket marketplace.
             </p>
           </div>
         </div>
@@ -219,14 +312,237 @@ export default function AdminDashboard() {
                 <p className="text-3xl font-bold tracking-tight">
                   {stat.value == null
                     ? "—"
-                    : `${stat.currency ? "৳" : ""}${stat.value.toLocaleString(
-                        "en-BD",
-                      )}`}
+                    : stat.currency
+                      ? formatCurrency(stat.value)
+                      : stat.value.toLocaleString("en-BD")}
                 </p>
               </CardContent>
             </Card>
           ))}
         </div>
+      </section>
+
+      {/* Analytics */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-xl font-semibold">Dashboard Analytics</h2>
+
+          <p className="text-sm text-muted-foreground">
+            Track marketplace revenue and order performance.
+          </p>
+        </div>
+
+        {/* Monthly charts */}
+        <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
+          {/* Monthly Revenue */}
+          <Card className="min-w-0">
+            <CardHeader>
+              <CardTitle>Monthly Revenue</CardTitle>
+
+              <CardDescription>
+                Revenue generated from paid orders.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent>
+              {monthlyData.length === 0 ? (
+                <ChartEmptyState />
+              ) : (
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart
+                      data={monthlyData}
+                      margin={{
+                        top: 10,
+                        right: 15,
+                        left: 0,
+                        bottom: 0,
+                      }}>
+                      <defs>
+                        <linearGradient
+                          id="revenueGradient"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1">
+                          <stop
+                            offset="5%"
+                            stopColor="#16a34a"
+                            stopOpacity={0.35}
+                          />
+
+                          <stop
+                            offset="95%"
+                            stopColor="#16a34a"
+                            stopOpacity={0.02}
+                          />
+                        </linearGradient>
+                      </defs>
+
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke="currentColor"
+                        opacity={0.12}
+                      />
+
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 12 }}
+                        tickLine={false}
+                      />
+
+                      <YAxis
+                        tick={{ fontSize: 12 }}
+                        tickLine={false}
+                        width={65}
+                        tickFormatter={(value) =>
+                          `৳${Number(value).toLocaleString("en-BD")}`
+                        }
+                      />
+
+                      <Tooltip
+                        formatter={(value) => formatCurrency(Number(value))}
+                      />
+
+                      <Area
+                        type="monotone"
+                        dataKey="revenue"
+                        name="Revenue"
+                        stroke="#16a34a"
+                        strokeWidth={3}
+                        fill="url(#revenueGradient)"
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Monthly Orders */}
+          <Card className="min-w-0">
+            <CardHeader>
+              <CardTitle>Monthly Orders</CardTitle>
+
+              <CardDescription>
+                Number of orders placed each month.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent>
+              {monthlyData.length === 0 ? (
+                <ChartEmptyState />
+              ) : (
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={monthlyData}
+                      margin={{
+                        top: 10,
+                        right: 15,
+                        left: 0,
+                        bottom: 0,
+                      }}>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke="currentColor"
+                        opacity={0.12}
+                      />
+
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 12 }}
+                        tickLine={false}
+                      />
+
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fontSize: 12 }}
+                        tickLine={false}
+                      />
+
+                      <Tooltip />
+
+                      <Bar
+                        dataKey="orders"
+                        name="Orders"
+                        fill="#3b82f6"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={48}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Order status distribution */}
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle>Order Status Distribution</CardTitle>
+
+            <CardDescription>
+              Breakdown of all marketplace orders by status.
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent>
+            {statusData.length === 0 ? (
+              <ChartEmptyState />
+            ) : (
+              <div className="grid items-center gap-6 md:grid-cols-2">
+                {/* Donut chart */}
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={statusData}
+                        dataKey="count"
+                        nameKey="label"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius="55%"
+                        outerRadius="85%"
+                        paddingAngle={3}>
+                        {statusData.map((item) => (
+                          <Cell key={item.status} fill={item.color} />
+                        ))}
+                      </Pie>
+
+                      <Tooltip />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {/* Status breakdown */}
+                <div className="space-y-3">
+                  {statusData.map((item) => (
+                    <div
+                      key={item.status}
+                      className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="size-3 shrink-0 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                        />
+
+                        <span className="text-sm font-medium">
+                          {item.label}
+                        </span>
+                      </div>
+
+                      <span className="font-semibold">{item.count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </section>
     </div>
   );

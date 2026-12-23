@@ -29,7 +29,7 @@ const CategoryFilter = ({
         }
       } catch {
         if (active) {
-          toast.error("Failed to load categories. Please try again.");
+          toast.error("Failed to load categories.");
         }
       } finally {
         if (active) {

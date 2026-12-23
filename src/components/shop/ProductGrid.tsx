@@ -2,15 +2,15 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getAllProducts, Product } from "@/lib/shop-product-api";
-import { PackageOpen, Search, X } from "lucide-react";
+import { getAllProducts, type Product } from "@/lib/shop-product-api";
+import { AlertCircle, PackageOpen, RefreshCw, Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import ProductGridSkeleton from "./ProductGridSkeleton";
+import { toast } from "sonner";
 
+import ProductGridSkeleton from "./ProductGridSkeleton";
 import ProductCard from "../shared/Product-Card";
 import CategoryFilter from "./ProductFilter";
-import { toast } from "sonner";
 
 const PRODUCTS_PER_PAGE = 10;
 
@@ -19,6 +19,7 @@ const ProductGrid = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [retry, setRetry] = useState(0);
 
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -48,10 +49,12 @@ const ProductGrid = () => {
         }
       } catch {
         if (!cancelled) {
-          const message = "Failed to load products. Please try again.";
+          setProducts([]);
+          setError("Unable to load products. Please try again.");
 
-          setError(message);
-          toast.error(message);
+          toast.error("Failed to load products", {
+            id: "product-grid-error",
+          });
         }
       } finally {
         if (!cancelled) {
@@ -64,11 +67,10 @@ const ProductGrid = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [category, search]);
+  }, [category, search, retry]);
 
   // Pagination
   const totalPages = Math.ceil(products.length / PRODUCTS_PER_PAGE);
-
   const startIndex = (currentPage - 1) * PRODUCTS_PER_PAGE;
 
   const currentProducts = products.slice(
@@ -127,13 +129,19 @@ const ProductGrid = () => {
     const params = new URLSearchParams(searchParams.toString());
 
     params.set("page", String(page));
-
     updateParams(params);
 
     document.getElementById("product-list")?.scrollIntoView({
       behavior: "smooth",
       block: "start",
     });
+  };
+
+  // Retry API
+  const handleRetry = () => {
+    setLoading(true);
+    setError("");
+    setRetry((prev) => prev + 1);
   };
 
   return (
@@ -161,7 +169,8 @@ const ProductGrid = () => {
         <Button
           variant="outline"
           onClick={clearFilters}
-          className="flex items-center gap-2">
+          className="flex items-center gap-2"
+        >
           <X className="size-4" />
           Clear Filters
         </Button>
@@ -178,12 +187,25 @@ const ProductGrid = () => {
       {loading ? (
         <ProductGridSkeleton />
       ) : error ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border bg-card p-8 text-center">
-          <p className="text-lg font-semibold text-destructive">
-            Unable to load products
+        /* Error State */
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900 dark:bg-red-950/20">
+          <AlertCircle className="mb-3 size-10 text-red-500" />
+
+          <h3 className="text-lg font-semibold text-red-600">
+            Something went wrong
+          </h3>
+
+          <p className="mt-2 text-sm text-muted-foreground">
+            {error}
           </p>
 
-          <p className="text-sm text-muted-foreground">{error}</p>
+          <Button
+            onClick={handleRetry}
+            className="mt-4 gap-2 bg-green-600 text-white hover:bg-green-700"
+          >
+            <RefreshCw className="size-4" />
+            Try Again
+          </Button>
         </div>
       ) : products.length === 0 ? (
         /* Empty State */
@@ -207,7 +229,11 @@ const ProductGrid = () => {
           {/* Product Grid */}
           <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
             {currentProducts.map((product) => (
-              <ProductCard key={product._id} product={product} action="shop" />
+              <ProductCard
+                key={product._id}
+                product={product}
+                action="shop"
+              />
             ))}
           </div>
 
@@ -217,15 +243,19 @@ const ProductGrid = () => {
               <Button
                 variant="outline"
                 disabled={currentPage <= 1}
-                onClick={() => changePage(currentPage - 1)}>
+                onClick={() => changePage(currentPage - 1)}
+              >
                 Previous
               </Button>
 
               {Array.from({ length: totalPages }, (_, index) => (
                 <Button
                   key={index + 1}
-                  variant={currentPage === index + 1 ? "default" : "outline"}
-                  onClick={() => changePage(index + 1)}>
+                  variant={
+                    currentPage === index + 1 ? "default" : "outline"
+                  }
+                  onClick={() => changePage(index + 1)}
+                >
                   {index + 1}
                 </Button>
               ))}
@@ -233,7 +263,8 @@ const ProductGrid = () => {
               <Button
                 variant="outline"
                 disabled={currentPage >= totalPages}
-                onClick={() => changePage(currentPage + 1)}>
+                onClick={() => changePage(currentPage + 1)}
+              >
                 Next
               </Button>
             </div>

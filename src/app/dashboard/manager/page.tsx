@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowRight,
   Banknote,
   CheckCheck,
   Clock,
@@ -14,11 +15,25 @@ import {
   Send,
   ShieldAlert,
   ShoppingBag,
+  Store,
 } from "lucide-react";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
 
 import { authClient } from "@/lib/auth-client";
 
@@ -39,6 +54,22 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+const INVENTORY_COLORS = [
+  "#16a34a",
+  "#eab308",
+  "#ef4444",
+  "#94a3b8",
+];
+
+const ORDER_COLORS = [
+  "#f97316",
+  "#14b8a6",
+  "#6366f1",
+];
+
+const formatCurrency = (value: number) =>
+  `৳${value.toLocaleString("en-BD")}`;
+
 // Loading skeleton
 function OverviewSkeleton() {
   return (
@@ -58,6 +89,21 @@ function OverviewSkeleton() {
               </div>
 
               <Skeleton className="h-9 w-20" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {Array.from({ length: 2 }).map((_, index) => (
+          <Card key={index}>
+            <CardHeader>
+              <Skeleton className="h-6 w-40" />
+              <Skeleton className="h-4 w-56" />
+            </CardHeader>
+
+            <CardContent>
+              <Skeleton className="h-64 w-full" />
             </CardContent>
           </Card>
         ))}
@@ -221,47 +267,78 @@ export default function ManagerOverviewPage() {
       !error.toLowerCase().includes("failed");
 
     return (
-      <div className="flex min-h-[70vh] items-center justify-center p-4">
-        <Card className="w-full max-w-md text-center">
-          <CardHeader className="items-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-              {isStoreRequired ? (
-                <ShieldAlert className="size-8 text-destructive" />
-              ) : (
-                <AlertCircle className="size-8 text-destructive" />
-              )}
+      <div className="mx-auto flex min-h-[70vh] max-w-7xl items-center justify-center p-4">
+        <Card className="w-full max-w-lg overflow-hidden rounded-3xl border shadow-lg">
+          {/* Top Banner */}
+
+          <CardHeader className="items-center space-y-3 px-6 pt-8 text-center">
+            <div className="relative mb-3">
+              <div
+                className={`flex mx-auto size-24 items-center justify-center rounded-full ring-8 ${
+                  isStoreRequired
+                    ? "bg-amber-100 text-amber-600 ring-amber-50 dark:bg-amber-950 dark:text-amber-400 dark:ring-amber-950/50"
+                    : "bg-red-100 text-red-600 ring-red-50 dark:bg-red-950 dark:text-red-400 dark:ring-red-950/50"
+                }`}>
+                {isStoreRequired ? (
+                  <ShieldAlert className="size-12" strokeWidth={1.5} />
+                ) : (
+                  <AlertCircle className="size-12" strokeWidth={1.5} />
+                )}
+              </div>
             </div>
 
-            <CardTitle className="text-2xl">
-              {isStoreRequired ? "Access Denied" : "Unable to Load Overview"}
+            <CardTitle className="text-2xl font-bold tracking-tight">
+              {isStoreRequired ? "Store Required" : "Unable to Load Overview"}
             </CardTitle>
 
-            <CardDescription>
+            <CardDescription className="max-w-sm text-sm leading-relaxed">
               {isStoreRequired
-                ? "Please apply for a store before accessing your overview."
-                : error || "Overview not found."}
+                ? "You need an approved store to access your manager dashboard. Apply for a store to get started."
+                : "We couldn't load your dashboard overview. Please check your internet connection and try again."}
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="flex justify-center">
+          <CardContent className="space-y-3 px-6 pb-8 pt-3">
             {isStoreRequired ? (
-              <Link
-                href="/dashboard/manager/my-store"
-                className="inline-flex items-center justify-center rounded-lg bg-green-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-green-700">
-                Apply for a Store
-              </Link>
-            ) : userId ? (
               <Button
-                onClick={handleRefresh}
-                disabled={refreshing}
-                className="gap-2">
-                <RefreshCw
-                  className={`size-4 ${refreshing ? "animate-spin" : ""}`}
-                />
-
-                {refreshing ? "Retrying..." : "Try Again"}
+                nativeButton={false}
+                size="lg"
+                className="w-full rounded-xl bg-green-600 hover:bg-green-700"
+                render={<Link href="/dashboard/manager/my-store" />}>
+                <Store className="size-5" />
+                Apply for a Store
+                <ArrowRight className="size-4" />
               </Button>
-            ) : null}
+            ) : (
+              userId && (
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={handleRefresh}
+                  disabled={refreshing}
+                  className="w-full rounded-xl bg-green-600 hover:bg-green-700">
+                  <RefreshCw
+                    className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+                  />
+
+                  {refreshing ? "Retrying..." : "Try Again"}
+                </Button>
+              )
+            )}
+
+            <Button
+              nativeButton={false}
+              variant="outline"
+              size="lg"
+              className="w-full rounded-xl"
+              render={<Link href="/dashboard/manager/my-store" />}>
+              <Store className="size-4" />
+              {isStoreRequired ? "View My Store" : "Go to My Store"}
+            </Button>
+
+            <p className="pt-2 text-center text-xs text-muted-foreground">
+              GreenBasket Manager Dashboard
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -318,15 +395,72 @@ export default function ManagerOverviewPage() {
     },
     {
       title: "Total Sales",
-      value: `৳${overview.totalSales.toLocaleString("en-BD")}`,
+      value: formatCurrency(overview.totalSales),
       icon: Banknote,
       color:
         "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
     },
   ];
 
+  // Inventory distribution
+  // Low-stock products are included in available products.
+  const inventoryData = [
+    {
+      name: "Available (Normal Stock)",
+      value: Math.max(
+        overview.availableProducts - overview.lowStockProducts,
+        0,
+      ),
+    },
+    {
+      name: "Low Stock",
+      value: overview.lowStockProducts,
+    },
+    {
+      name: "Out of Stock",
+      value: overview.outOfStockProducts,
+    },
+    {
+      name: "Other Products",
+      value: Math.max(
+        overview.totalProducts -
+          overview.availableProducts -
+          overview.outOfStockProducts,
+        0,
+      ),
+    },
+  ].filter((item) => item.value > 0);
+
+  // Order analytics
+  const orderData = [
+    {
+      name: "Pending",
+      value: overview.pendingOrders,
+    },
+    {
+      name: "Completed",
+      value: overview.completedOrders,
+    },
+    {
+      name: "Other",
+      value: Math.max(
+        overview.totalOrders -
+          overview.pendingOrders -
+          overview.completedOrders,
+        0,
+      ),
+    },
+  ];
+
+  const inventoryColorMap: Record<string, string> = {
+    "Available (Normal Stock)": INVENTORY_COLORS[0],
+    "Low Stock": INVENTORY_COLORS[1],
+    "Out of Stock": INVENTORY_COLORS[2],
+    "Other Products": INVENTORY_COLORS[3],
+  };
+
   return (
-    <div className="w-full min-w-0 sm:mb-18 space-y-6 p-4 md:p-6">
+    <div className="w-full min-w-0 space-y-6 p-4 sm:mb-18 md:p-6">
       {/* Page heading */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -377,6 +511,184 @@ export default function ManagerOverviewPage() {
             </Card>
           );
         })}
+      </div>
+
+      {/* Analytics charts */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Inventory distribution */}
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle>Inventory Distribution</CardTitle>
+
+            <CardDescription>
+              Product availability and stock levels.
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent>
+            {inventoryData.length > 0 ? (
+              <>
+                <div className="h-[260px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={inventoryData}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={65}
+                        outerRadius={100}
+                        paddingAngle={3}>
+                        {inventoryData.map((item) => (
+                          <Cell
+                            key={item.name}
+                            fill={inventoryColorMap[item.name]}
+                          />
+                        ))}
+                      </Pie>
+
+                      <Tooltip
+                        contentStyle={{
+                          borderRadius: "10px",
+                          border: "1px solid #e5e7eb",
+                          color: "#111827",
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="space-y-3">
+                  {inventoryData.map((item) => (
+                    <div
+                      key={item.name}
+                      className="flex items-center justify-between gap-3 text-sm">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="size-3 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor: inventoryColorMap[item.name],
+                          }}
+                        />
+
+                        <span className="text-muted-foreground">
+                          {item.name}
+                        </span>
+                      </div>
+
+                      <span className="font-semibold">
+                        {item.value.toLocaleString("en-BD")}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="flex h-[300px] items-center justify-center text-sm text-muted-foreground">
+                No product data available.
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Order analytics */}
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle>Order Overview</CardTitle>
+
+            <CardDescription>
+              Distribution of paid store orders.
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent>
+            {overview.totalOrders > 0 ? (
+              <>
+                <div className="h-[260px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={orderData}
+                      margin={{
+                        top: 15,
+                        right: 10,
+                        left: -20,
+                        bottom: 5,
+                      }}>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        opacity={0.3}
+                      />
+
+                      <XAxis
+                        dataKey="name"
+                        tick={{ fontSize: 12 }}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fontSize: 12 }}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+
+                      <Tooltip
+                        cursor={{ fill: "rgba(128,128,128,0.08)" }}
+                        contentStyle={{
+                          borderRadius: "10px",
+                          border: "1px solid #e5e7eb",
+                          color: "#111827",
+                        }}
+                      />
+
+                      <Bar
+                        dataKey="value"
+                        name="Orders"
+                        radius={[8, 8, 0, 0]}
+                        maxBarSize={65}>
+                        {orderData.map((item, index) => (
+                          <Cell key={item.name} fill={ORDER_COLORS[index]} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="space-y-3">
+                  {orderData.map((item, index) => (
+                    <div
+                      key={item.name}
+                      className="flex items-center justify-between gap-3 text-sm">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="size-3 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor: ORDER_COLORS[index],
+                          }}
+                        />
+
+                        <span className="text-muted-foreground">
+                          {item.name}
+                        </span>
+                      </div>
+
+                      <span className="font-semibold">
+                        {item.value.toLocaleString("en-BD")}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="flex h-[300px] items-center justify-center text-sm text-muted-foreground">
+                No order data available.
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

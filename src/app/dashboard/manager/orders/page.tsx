@@ -9,6 +9,8 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Loader2,
   Package,
@@ -48,6 +50,8 @@ import {
   type ManagerOrder,
   type ProductStatus,
 } from "@/lib/manager/order-api";
+
+const PRODUCTS_PER_PAGE = 10;
 
 // Status configuration
 const statusConfig: Record<
@@ -136,10 +140,12 @@ function OrdersSkeleton() {
           {Array.from({ length: 5 }).map((_, index) => (
             <div key={index} className="flex items-center gap-4">
               <Skeleton className="h-12 w-12 rounded-md" />
+
               <div className="flex-1 space-y-2">
                 <Skeleton className="h-4 w-40" />
                 <Skeleton className="h-3 w-24" />
               </div>
+
               <Skeleton className="h-8 w-20" />
             </div>
           ))}
@@ -156,6 +162,9 @@ export default function ManagerOrdersPage() {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [isInactive, setIsInactive] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Load manager orders
   const loadOrders = useCallback(async () => {
@@ -211,7 +220,6 @@ export default function ManagerOrdersPage() {
 
       toast.success("Product status updated successfully.");
 
-      // Refresh orders from backend
       await loadOrders();
     } catch (error) {
       if (error instanceof OrderApiError && error.code === "MANAGER_INACTIVE") {
@@ -227,11 +235,29 @@ export default function ManagerOrdersPage() {
     }
   };
 
-  // All products from manager's orders
-  const allProducts = orders.flatMap((order) => order.items);
+  // Flatten individual products from all orders
+  const allProducts = orders.flatMap((order) =>
+    order.items.map((item) => ({
+      order,
+      item,
+    })),
+  );
 
   const countStatus = (status: ProductStatus) =>
-    allProducts.filter((item) => item.status === status).length;
+    allProducts.filter(({ item }) => item.status === status).length;
+
+  // Pagination calculations
+  const totalProducts = allProducts.length;
+
+  const totalPages = Math.max(1, Math.ceil(totalProducts / PRODUCTS_PER_PAGE));
+
+  // Keep page within valid range
+  const page = Math.min(currentPage, totalPages);
+
+  const startIndex = (page - 1) * PRODUCTS_PER_PAGE;
+  const endIndex = startIndex + PRODUCTS_PER_PAGE;
+
+  const paginatedProducts = allProducts.slice(startIndex, endIndex);
 
   // Statistics
   const stats = [
@@ -311,35 +337,45 @@ export default function ManagerOrdersPage() {
   }
 
   // API error state
-  if (error) {
-    return (
-      <div className="flex min-h-[70vh] items-center justify-center p-4">
-        <Card className="w-full max-w-md text-center">
-          <CardHeader className="items-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-              <AlertCircle className="h-8 w-8 text-destructive" />
+ if (error) {
+  return (
+    <div className="flex min-h-[70vh] items-center justify-center p-4">
+      <Card className="w-full max-w-md overflow-hidden text-center shadow-sm">
+        
+        <CardHeader className="items-center space-y-3 px-6 pt-8 text-center">
+          <div className="relative mb-3">
+            <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-red-100 text-red-600 ring-8 ring-red-50 dark:bg-red-950 dark:text-red-400 dark:ring-red-950/50">
+              <AlertCircle className="size-12" strokeWidth={1.5} />
             </div>
+          </div>
 
-            <CardTitle className="text-2xl">Failed to Load Orders</CardTitle>
+          <CardTitle className="text-2xl">
+            Failed to Load Orders
+          </CardTitle>
 
-            <CardDescription>{error}</CardDescription>
-          </CardHeader>
+          <CardDescription className="leading-relaxed">
+            {error.toLowerCase().includes("fetch")
+              ? "Failed to connect to the server. Please check your internet connection and try again."
+              : error}
+          </CardDescription>
+        </CardHeader>
 
-          <CardContent>
-            <Button
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="gap-2">
-              <RefreshCw
-                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-              />
-              {refreshing ? "Retrying..." : "Try Again"}
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+        <CardContent className="flex justify-center">
+          <Button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="gap-2 bg-green-600 hover:bg-green-700"
+          >
+            <RefreshCw
+              className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+            />
+            {refreshing ? "Retrying..." : "Try Again"}
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
   return (
     <div className="w-full min-w-0 space-y-6 p-4 sm:mb-18 md:p-6">
@@ -361,6 +397,7 @@ export default function ManagerOrdersPage() {
           <RefreshCw
             className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
           />
+
           {refreshing ? "Refreshing..." : "Refresh"}
         </Button>
       </div>
@@ -395,7 +432,7 @@ export default function ManagerOrdersPage() {
         </CardHeader>
 
         <CardContent className="min-w-0">
-          {allProducts.length === 0 ? (
+          {totalProducts === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
                 <ShoppingBag className="h-8 w-8 text-muted-foreground" />
@@ -416,33 +453,34 @@ export default function ManagerOrdersPage() {
                 <RefreshCw
                   className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
                 />
+
                 {refreshing ? "Refreshing..." : "Refresh Orders"}
               </Button>
             </div>
           ) : (
-            <div className="w-full overflow-x-auto rounded-md border">
-              <Table className="min-w-[1150px]">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Order ID</TableHead>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>Product</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Subtotal</TableHead>
-                    <TableHead>Payment</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Action</TableHead>
-                  </TableRow>
-                </TableHeader>
+            <div className="space-y-4">
+              {/* Products table */}
+              <div className="w-full overflow-x-auto rounded-md border">
+                <Table className="min-w-[1150px]">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Order ID</TableHead>
+                      <TableHead>Customer</TableHead>
+                      <TableHead>Product</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Subtotal</TableHead>
+                      <TableHead>Payment</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
 
-                <TableBody>
-                  {orders.flatMap((order) =>
-                    order.items.map((item) => {
+                  <TableBody>
+                    {paginatedProducts.map(({ order, item }) => {
                       const status = statusConfig[item.status];
                       const next = nextStatus[item.status];
 
                       const productKey = `${order._id}-${item.productId}`;
-
                       const isUpdating = updatingId === productKey;
 
                       return (
@@ -574,10 +612,71 @@ export default function ManagerOrdersPage() {
                           </TableCell>
                         </TableRow>
                       );
-                    }),
-                  )}
-                </TableBody>
-              </Table>
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Pagination */}
+              <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+                <p className="text-sm text-muted-foreground">
+                  Showing{" "}
+                  <span className="font-medium text-foreground">
+                    {startIndex + 1}
+                  </span>{" "}
+                  to{" "}
+                  <span className="font-medium text-foreground">
+                    {Math.min(endIndex, totalProducts)}
+                  </span>{" "}
+                  of{" "}
+                  <span className="font-medium text-foreground">
+                    {totalProducts}
+                  </span>{" "}
+                  products
+                </p>
+
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {/* Previous */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page === 1 || refreshing || updatingId !== null}
+                    onClick={() => setCurrentPage(page - 1)}
+                    className="gap-1">
+                    <ChevronLeft className="h-4 w-4" />
+                    Previous
+                  </Button>
+
+                  {/* Page numbers */}
+                  {Array.from(
+                    { length: totalPages },
+                    (_, index) => index + 1,
+                  ).map((pageNumber) => (
+                    <Button
+                      key={pageNumber}
+                      variant={page === pageNumber ? "default" : "outline"}
+                      size="sm"
+                      className="min-w-9"
+                      disabled={refreshing || updatingId !== null}
+                      onClick={() => setCurrentPage(pageNumber)}>
+                      {pageNumber}
+                    </Button>
+                  ))}
+
+                  {/* Next */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      page === totalPages || refreshing || updatingId !== null
+                    }
+                    onClick={() => setCurrentPage(page + 1)}
+                    className="gap-1">
+                    Next
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
             </div>
           )}
         </CardContent>

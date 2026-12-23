@@ -33,6 +33,7 @@ type CartContextType = {
   cartCount: number;
   totalPrice: number;
   loading: boolean;
+  error: string | null;
   refreshCart: () => Promise<void>;
   clearCart: () => Promise<void>;
   addItem: (productId: string, quantity?: number) => Promise<void>;
@@ -53,6 +54,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const userId = session?.user?.id;
   const role = session?.user?.role;
@@ -61,11 +63,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const refreshCart = useCallback(async () => {
     if (!userId || role !== "customer") {
       setCart([]);
+      setError(null);
+      setLoading(false);
       return;
     }
 
     try {
       setLoading(true);
+      setError(null);
 
       const response = await apiFetch("/api/cart", {
         method: "GET",
@@ -74,13 +79,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       const result = await response.json();
 
-      setCart(uniqueCartItems(result.data?.items ?? []));
-    } catch (error) {
-      setCart([]);
+      if (!response.ok || result.success === false) {
+        throw new Error(result.message || "Failed to load cart.");
+      }
 
-      toast.error(
-        error instanceof Error ? error.message : "Failed to load cart.",
-      );
+      setCart(uniqueCartItems(result.data?.items ?? []));
+      setError(null);
+    } catch {
+      setCart([]);
+      setError("Unable to load your cart. Please try again.");
+
+      toast.error("Failed to load cart.", {
+        id: "cart-fetch-error",
+      });
     } finally {
       setLoading(false);
     }
@@ -98,50 +109,52 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [refreshCart, isPending]);
 
   // Add product to cart
- const addItem = async (productId: string, quantity = 1) => {
-   if (isPending) {
-     toast.info("Please wait while your session loads.");
-     return;
-   }
+  const addItem = async (productId: string, quantity = 1) => {
+    if (isPending) {
+      toast.info("Please wait while your session loads.");
+      return;
+    }
 
-   if (!userId) {
-     toast.error("Please login first.");
-     return;
-   }
+    if (!userId) {
+      toast.error("Please login first.");
+      return;
+    }
 
-   if (role !== "customer") {
-     toast.error("Only customers can add products to cart.");
-     return;
-   }
+    if (role !== "customer") {
+      toast.error("Only customers can add products to cart.");
+      return;
+    }
 
-   try {
-     const response = await apiFetch("/api/cart", {
-       method: "POST",
-       headers: {
-         "Content-Type": "application/json",
-       },
-       body: JSON.stringify({
-         productId,
-         quantity,
-       }),
-     });
+    try {
+      const response = await apiFetch("/api/cart", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          productId,
+          quantity,
+        }),
+      });
 
-     const result = await response.json();
+      const result = await response.json();
 
-     // Check API response
-     if (!response.ok || result.success === false) {
-       throw new Error(result.message || "Failed to add to cart.");
-     }
+      if (!response.ok || result.success === false) {
+        throw new Error(result.message || "Failed to add to cart.");
+      }
 
-     setCart(uniqueCartItems(result.data?.items ?? []));
+      setCart(uniqueCartItems(result.data?.items ?? []));
+      setError(null);
 
-     toast.success("Added to cart successfully!");
-   } catch (error) {
-     toast.error(
-       error instanceof Error ? error.message : "Something went wrong.",
-     );
-   }
- };
+      toast.success("Added to cart successfully!");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to add product to cart.",
+      );
+    }
+  };
 
   // Update product quantity
   const updateItem = async (productId: string, quantity: number) => {
@@ -156,10 +169,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       const result = await response.json();
 
+      if (!response.ok || result.success === false) {
+        throw new Error(result.message || "Failed to update quantity.");
+      }
 
       setCart(uniqueCartItems(result.data?.items ?? []));
+      setError(null);
     } catch (error) {
-      toast.error(
+      throw new Error(
         error instanceof Error ? error.message : "Failed to update quantity.",
       );
     }
@@ -174,11 +191,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       const result = await response.json();
 
-      setCart(uniqueCartItems(result.data?.items ?? []));
+      if (!response.ok || result.success === false) {
+        throw new Error(result.message || "Failed to remove product.");
+      }
 
-      toast.success("Product removed from cart.");
+      setCart(uniqueCartItems(result.data?.items ?? []));
+      setError(null);
     } catch (error) {
-      toast.error(
+      throw new Error(
         error instanceof Error ? error.message : "Failed to remove product.",
       );
     }
@@ -187,11 +207,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // Clear customer's cart
   const clearCart = async () => {
     try {
-      await apiFetch("/api/cart", {
+      const response = await apiFetch("/api/cart", {
         method: "DELETE",
       });
 
+      const result = await response.json();
+
+      if (!response.ok || result.success === false) {
+        throw new Error(result.message || "Failed to clear cart.");
+      }
+
       setCart([]);
+      setError(null);
 
       toast.success("Cart cleared successfully.");
     } catch (error) {
@@ -215,6 +242,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         cartCount,
         totalPrice,
         loading: loading || isPending,
+        error,
         refreshCart,
         addItem,
         removeItem,

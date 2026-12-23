@@ -1,6 +1,13 @@
 "use client";
 
 import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
   AlertCircle,
   Check,
   Clock,
@@ -26,7 +33,6 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -101,8 +107,9 @@ export default function ManagersTable() {
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const [selectedManager, setSelectedManager] =
-    useState<StoreManager | null>(null);
+  const [selectedManager, setSelectedManager] = useState<StoreManager | null>(
+    null,
+  );
 
   const [action, setAction] = useState<Action>("status");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -131,9 +138,7 @@ export default function ManagersTable() {
         if (signal?.aborted) return;
 
         const message =
-          error instanceof Error
-            ? error.message
-            : "Failed to load managers.";
+          error instanceof Error ? error.message : "Failed to load managers.";
 
         setError(message);
         toast.error(message);
@@ -173,8 +178,7 @@ export default function ManagersTable() {
       let updated: StoreManager;
 
       if (action === "status") {
-        const newStatus =
-          manager.status === "active" ? "inactive" : "active";
+        const newStatus = manager.status === "active" ? "inactive" : "active";
 
         updated = await updateManagerStatus(manager._id, newStatus);
 
@@ -200,9 +204,7 @@ export default function ManagersTable() {
       );
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to update manager.",
+        error instanceof Error ? error.message : "Failed to update manager.",
       );
     } finally {
       setUpdatingId(null);
@@ -232,9 +234,8 @@ export default function ManagersTable() {
     },
     {
       title: "Pending Requests",
-      value: managers.filter(
-        (m) => m.activationRequestStatus === "pending",
-      ).length,
+      value: managers.filter((m) => m.activationRequestStatus === "pending")
+        .length,
       icon: Clock,
       color: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
     },
@@ -248,8 +249,7 @@ export default function ManagersTable() {
       manager.name.toLowerCase().includes(keyword) ||
       manager.email.toLowerCase().includes(keyword);
 
-    const matchesStatus =
-      status === "all" || manager.status === status;
+    const matchesStatus = status === "all" || manager.status === status;
 
     return matchesSearch && matchesStatus;
   });
@@ -282,22 +282,36 @@ export default function ManagersTable() {
 
   if (error) {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
-          <AlertCircle className="size-10 text-destructive" />
+      <div className="flex min-h-[60vh] items-center justify-center p-4">
+        <Card className="w-full max-w-md overflow-hidden text-center shadow-sm">
 
-          <h2 className="text-xl font-semibold">
-            Failed to load managers
-          </h2>
+          <CardHeader className="items-center space-y-3 px-6 pt-8 text-center">
+            <div className="relative mb-3">
+              <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-red-100 text-red-600 ring-8 ring-red-50 dark:bg-red-950 dark:text-red-400 dark:ring-red-950/50">
+                <AlertCircle className="size-12" strokeWidth={1.5} />
+              </div>
+            </div>
 
-          <p className="text-sm text-muted-foreground">{error}</p>
+            <CardTitle className="text-2xl">Failed to Load Managers</CardTitle>
 
-          <Button onClick={() => loadManagers()}>
-            <RefreshCw className="size-4" />
-            Try Again
-          </Button>
-        </CardContent>
-      </Card>
+            <CardDescription className="leading-relaxed">
+              {error.toLowerCase().includes("fetch")
+                ? "Failed to connect to the server. Please check your internet connection and try again."
+                : error}
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="flex justify-center">
+            <Button
+              onClick={() => loadManagers()}
+              disabled={refreshing}
+              className="gap-2 bg-green-600 hover:bg-green-700">
+              <RefreshCw className="size-4" />
+              Try Again
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
@@ -316,11 +330,8 @@ export default function ManagersTable() {
         <Button
           variant="outline"
           disabled={refreshing || updatingId !== null}
-          onClick={() => loadManagers(true)}
-        >
-          <RefreshCw
-            className={`size-4 ${refreshing ? "animate-spin" : ""}`}
-          />
+          onClick={() => loadManagers(true)}>
+          <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
 
           {refreshing ? "Refreshing..." : "Refresh"}
         </Button>
@@ -332,9 +343,7 @@ export default function ManagersTable() {
           <Card key={stat.title}>
             <CardContent className="flex items-center justify-between p-5">
               <div className="space-y-2">
-                <p className="text-sm text-muted-foreground">
-                  {stat.title}
-                </p>
+                <p className="text-sm text-muted-foreground">{stat.title}</p>
 
                 <p className="text-3xl font-bold">{stat.value}</p>
               </div>
@@ -371,8 +380,7 @@ export default function ManagersTable() {
               onValueChange={(value) => {
                 setStatus(value ?? "all");
                 setPage(1);
-              }}
-            >
+              }}>
               <SelectTrigger className="w-full sm:w-40">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
@@ -412,9 +420,7 @@ export default function ManagersTable() {
                       <div className="flex flex-col items-center gap-3">
                         <Store className="size-10 text-muted-foreground" />
 
-                        <p className="font-semibold">
-                          No managers found
-                        </p>
+                        <p className="font-semibold">No managers found</p>
 
                         <p className="text-sm text-muted-foreground">
                           {hasFilters
@@ -423,10 +429,7 @@ export default function ManagersTable() {
                         </p>
 
                         {hasFilters && (
-                          <Button
-                            variant="outline"
-                            onClick={clearFilters}
-                          >
+                          <Button variant="outline" onClick={clearFilters}>
                             Clear Filters
                           </Button>
                         )}
@@ -451,8 +454,7 @@ export default function ManagersTable() {
                             manager.status === "active"
                               ? "border-green-500/20 bg-green-500/10 text-green-600 dark:text-green-400"
                               : "border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400"
-                          }
-                        >
+                          }>
                           {manager.status}
                         </Badge>
                       </TableCell>
@@ -462,8 +464,7 @@ export default function ManagersTable() {
                           <div className="flex items-center gap-2">
                             <Badge
                               variant="outline"
-                              className="border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                            >
+                              className="border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400">
                               Pending
                             </Badge>
 
@@ -471,8 +472,7 @@ export default function ManagersTable() {
                               size="sm"
                               variant="outline"
                               disabled={updatingId !== null}
-                              onClick={() => openDialog(manager, "approve")}
-                            >
+                              onClick={() => openDialog(manager, "approve")}>
                               <Check className="size-4" />
                               Approve
                             </Button>
@@ -481,8 +481,7 @@ export default function ManagersTable() {
                               size="sm"
                               variant="outline"
                               disabled={updatingId !== null}
-                              onClick={() => openDialog(manager, "reject")}
-                            >
+                              onClick={() => openDialog(manager, "reject")}>
                               <X className="size-4" />
                               Reject
                             </Button>
@@ -499,8 +498,7 @@ export default function ManagersTable() {
                           size="sm"
                           variant="outline"
                           disabled={updatingId !== null}
-                          onClick={() => openDialog(manager, "status")}
-                        >
+                          onClick={() => openDialog(manager, "status")}>
                           {updatingId === manager._id ? (
                             <Loader2 className="size-4 animate-spin" />
                           ) : manager.status === "active" ? (
@@ -534,8 +532,7 @@ export default function ManagersTable() {
                 variant="outline"
                 size="sm"
                 disabled={currentPage <= 1}
-                onClick={() => setPage(currentPage - 1)}
-              >
+                onClick={() => setPage(currentPage - 1)}>
                 Previous
               </Button>
 
@@ -547,8 +544,7 @@ export default function ManagersTable() {
                 variant="outline"
                 size="sm"
                 disabled={currentPage >= totalPages}
-                onClick={() => setPage(currentPage + 1)}
-              >
+                onClick={() => setPage(currentPage + 1)}>
                 Next
               </Button>
             </div>

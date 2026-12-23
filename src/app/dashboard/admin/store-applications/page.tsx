@@ -38,7 +38,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -423,37 +423,46 @@ export default function StoreApplicationsPage() {
   }
 
   // ==================== API Error State ====================
+if (error && applications.length === 0) {
+  return (
+    <div className="flex min-h-[70vh] items-center justify-center p-4">
+      <Card className="w-full max-w-md overflow-hidden text-center shadow-sm">
 
-  if (error && applications.length === 0) {
-    return (
-      <div className="flex min-h-[70vh] items-center justify-center p-4">
-        <Card className="w-full max-w-md rounded-2xl text-center">
-          <div className="space-y-4 p-6">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-              <AlertCircle className="h-8 w-8 text-destructive" />
+        <CardHeader className="items-center space-y-3 px-6 pt-8 text-center">
+          <div className="relative mb-3">
+            <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-red-100 text-red-600 ring-8 ring-red-50 dark:bg-red-950 dark:text-red-400 dark:ring-red-950/50">
+              <AlertCircle className="size-12" strokeWidth={1.5} />
             </div>
-
-            <h2 className="text-2xl font-semibold">
-              Failed to Load Applications
-            </h2>
-
-            <p className="text-sm text-muted-foreground">{error}</p>
-
-            <Button
-              onClick={() => void fetchApplications(true)}
-              disabled={refreshing}
-              className="gap-2">
-              <RefreshCw
-                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-              />
-
-              {refreshing ? "Retrying..." : "Try Again"}
-            </Button>
           </div>
-        </Card>
-      </div>
-    );
-  }
+
+          <CardTitle className="text-2xl">
+            Failed to Load Applications
+          </CardTitle>
+
+          <CardDescription className="leading-relaxed">
+            {error.toLowerCase().includes("fetch")
+              ? "Failed to connect to the server. Please check your internet connection and try again."
+              : error}
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="flex justify-center">
+          <Button
+            onClick={() => void fetchApplications(true)}
+            disabled={refreshing}
+            className="gap-2 bg-green-600 hover:bg-green-700"
+          >
+            <RefreshCw
+              className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+            />
+            {refreshing ? "Retrying..." : "Try Again"}
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+  
 
   // ==================== Main Render ====================
 

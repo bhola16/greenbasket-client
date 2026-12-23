@@ -12,7 +12,10 @@ import {
   Truck,
   WalletCards,
   XCircle,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
+
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -30,9 +33,9 @@ import {
 } from "@/components/ui/dialog";
 
 import OrderCard, {
-  Order,
-  OrderStatus,
-  PaymentStatus,
+  type Order,
+  type OrderStatus,
+  type PaymentStatus,
   statusLabel,
 } from "@/components/shared/OrderCard";
 
@@ -54,45 +57,40 @@ const filters: Filter[] = [
   "CANCELLED",
 ];
 
-const paymentFilters: PaymentFilter[] = [
-  "ALL",
-  "PAID",
-  "UNPAID",
-  "FAILED",
-];
+const paymentFilters: PaymentFilter[] = ["ALL", "PAID", "UNPAID", "FAILED"];
 
 export default function CustomerOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
-  const [error, setError] = useState("");
 
-  const [paymentFilter, setPaymentFilter] =
-    useState<PaymentFilter>("ALL");
+  const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>("ALL");
 
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
   // Fetch customer orders
- async function fetchOrders() {
-   try {
-     setLoading(true);
-     setError("");
+  async function fetchOrders() {
+    try {
+      setLoading(true);
+      setError("");
 
-     const orderList: Order[] = await getCustomerOrders();
-     setOrders(orderList);
-   } catch (err) {
-     const message =
-       err instanceof Error ? err.message : "Failed to load orders.";
+      const orderList: Order[] = await getCustomerOrders();
 
-     setError(message);
-     toast.error(message);
-   } finally {
-     setLoading(false);
-   }
- }
+      setOrders(orderList);
+    } catch {
+      setError("Unable to load your orders.");
+
+      toast.error("Failed to load orders.", {
+        id: "customer-orders-fetch-error",
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
     void fetchOrders();
@@ -109,8 +107,7 @@ export default function CustomerOrdersPage() {
         order.items.some((item) => item.status === filter);
 
       const matchesPayment =
-        paymentFilter === "ALL" ||
-        order.paymentStatus === paymentFilter;
+        paymentFilter === "ALL" || order.paymentStatus === paymentFilter;
 
       const matchesSearch =
         order._id.toLowerCase().includes(keyword) ||
@@ -152,14 +149,19 @@ export default function CustomerOrdersPage() {
       await fetchOrders();
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to cancel order",
+        error instanceof Error ? error.message : "Failed to cancel order.",
       );
     } finally {
       setCancelling(false);
     }
   }
+
+  // Clear filters
+  const clearFilters = () => {
+    setSearch("");
+    setFilter("ALL");
+    setPaymentFilter("ALL");
+  };
 
   // Order statistics
   const stats = [
@@ -171,48 +173,48 @@ export default function CustomerOrdersPage() {
     },
     {
       label: "Pending",
-      value: orders.filter(
-        (o) => o.orderStatus === "PENDING",
-      ).length,
+      value: orders.filter((o) => o.orderStatus === "PENDING").length,
       icon: Clock,
       color: "bg-amber-100 text-amber-600",
     },
     {
       label: "Confirmed",
-      value: orders.filter(
-        (o) => o.orderStatus === "CONFIRMED",
-      ).length,
+      value: orders.filter((o) => o.orderStatus === "CONFIRMED").length,
       icon: CheckCircle2,
       color: "bg-emerald-100 text-emerald-600",
     },
     {
       label: "Processing",
-      value: orders.filter(
-        (o) => o.orderStatus === "PROCESSING",
-      ).length,
+      value: orders.filter((o) => o.orderStatus === "PROCESSING").length,
       icon: Package,
       color: "bg-orange-100 text-orange-600",
     },
     {
       label: "Out for Delivery",
-      value: orders.filter(
-        (o) => o.orderStatus === "OUT_FOR_DELIVERY",
-      ).length,
+      value: orders.filter((o) => o.orderStatus === "OUT_FOR_DELIVERY").length,
       icon: Truck,
       color: "bg-purple-100 text-purple-600",
     },
     {
       label: "Paid",
-      value: orders.filter(
-        (o) => o.paymentStatus === "PAID",
-      ).length,
+      value: orders.filter((o) => o.paymentStatus === "PAID").length,
       icon: WalletCards,
       color: "bg-green-100 text-green-600",
     },
   ];
 
+  // Loading state
+  if (loading) {
+    return <OrdersSkeleton />;
+  }
+
+  // Fetch error state
+  if (error) {
+    return <OrdersError onRetry={() => void fetchOrders()} />;
+  }
+
   return (
-    <div className="mx-auto max-w-7xl mb-18 space-y-7 p-4 md:p-2">
+    <div className="mx-auto mb-18 max-w-7xl space-y-7 p-4 md:p-2">
       {/* Page Header */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-green-600 to-lime-500 p-5 text-white">
         <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10" />
@@ -251,9 +253,7 @@ export default function CustomerOrdersPage() {
 
             <p className="text-sm text-muted-foreground">{stat.label}</p>
 
-            <p className="mt-1 text-3xl font-bold">
-              {loading ? "—" : stat.value}
-            </p>
+            <p className="mt-1 text-3xl font-bold">{stat.value}</p>
           </div>
         ))}
       </div>
@@ -278,9 +278,8 @@ export default function CustomerOrdersPage() {
           <Button
             variant="outline"
             className="h-11 rounded-xl"
-            onClick={() => void fetchOrders()}
-            disabled={loading}>
-            <RotateCw size={16} className={loading ? "animate-spin" : ""} />
+            onClick={() => void fetchOrders()}>
+            <RotateCw size={16} />
             Refresh
           </Button>
         </div>
@@ -293,6 +292,7 @@ export default function CustomerOrdersPage() {
             {filters.map((status) => (
               <button
                 key={status}
+                type="button"
                 onClick={() => setFilter(status)}
                 className={`rounded-full px-4 py-2 text-xs font-semibold transition-all ${
                   filter === status
@@ -313,6 +313,7 @@ export default function CustomerOrdersPage() {
             {paymentFilters.map((status) => (
               <button
                 key={status}
+                type="button"
                 onClick={() => setPaymentFilter(status)}
                 className={`rounded-full px-4 py-2 text-xs font-semibold transition-all ${
                   paymentFilter === status
@@ -342,43 +343,10 @@ export default function CustomerOrdersPage() {
         </span>
       </div>
 
-      {/* Loading */}
-      {loading && (
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="space-y-4 rounded-2xl border p-5">
-              <Skeleton className="h-6 w-48" />
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ))}
-        </div>
-      )}
-
-      {!loading && error && (
-        <div className="flex flex-col items-center rounded-3xl border border-red-200 bg-card px-6 py-14 text-center dark:border-red-900">
-          <div className="rounded-full bg-red-100 p-4 text-red-600 dark:bg-red-950 dark:text-red-400">
-            <XCircle className="size-10" />
-          </div>
-
-          <h3 className="mt-5 text-xl font-semibold">
-            Couldn’t load your orders
-          </h3>
-
-          <p className="mt-2 max-w-sm text-sm text-muted-foreground">{error}</p>
-
-          <Button className="mt-5" onClick={() => void fetchOrders()}>
-            <RotateCw className="size-4" />
-            Try Again
-          </Button>
-        </div>
-      )}
-
       {/* Empty State */}
-      {!loading && !error && filteredOrders.length === 0 && (
+      {filteredOrders.length === 0 && (
         <div className="flex flex-col items-center rounded-3xl border border-dashed bg-card px-6 py-16 text-center">
-          <div className="rounded-full bg-emerald-100 p-5 text-emerald-600">
+          <div className="rounded-full bg-emerald-100 p-5 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
             <ShoppingCart size={40} />
           </div>
 
@@ -391,26 +359,17 @@ export default function CustomerOrdersPage() {
           </p>
 
           {(search || filter !== "ALL" || paymentFilter !== "ALL") && (
-            <Button
-              variant="outline"
-              className="mt-4"
-              onClick={() => {
-                setSearch("");
-                setFilter("ALL");
-                setPaymentFilter("ALL");
-              }}>
-              Clear filters
+            <Button variant="outline" className="mt-4" onClick={clearFilters}>
+              Clear Filters
             </Button>
           )}
         </div>
       )}
 
       {/* Order Cards */}
-      {!loading &&
-        !error &&
-        filteredOrders.map((order) => (
-          <OrderCard key={order._id} order={order} onCancel={setCancelId} />
-        ))}
+      {filteredOrders.map((order) => (
+        <OrderCard key={order._id} order={order} onCancel={setCancelId} />
+      ))}
 
       {/* Cancel Confirmation */}
       <Dialog
@@ -422,7 +381,7 @@ export default function CustomerOrdersPage() {
         }}>
         <DialogContent className="rounded-2xl">
           <DialogHeader className="items-center text-center">
-            <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-red-600">
+            <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400">
               <XCircle size={30} />
             </div>
 
@@ -447,12 +406,90 @@ export default function CustomerOrdersPage() {
             <Button
               variant="destructive"
               disabled={cancelling}
-              onClick={handleCancel}>
+              onClick={() => void handleCancel()}>
+              {cancelling && <Loader2 className="size-4 animate-spin" />}
+
               {cancelling ? "Cancelling..." : "Yes, Cancel"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+// Fetch Error UI
+function OrdersError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="flex min-h-[65vh] items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md rounded-3xl border bg-card p-8 text-center shadow-lg">
+        <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-red-50 ring-8 ring-red-50/50 dark:bg-red-950 dark:ring-red-950/50">
+          <AlertCircle className="size-12 text-red-600 dark:text-red-400" />
+        </div>
+
+        <h1 className="mt-8 text-2xl font-bold tracking-tight">
+          Failed to load orders
+        </h1>
+
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          We couldn&apos;t load your order history. Please check your internet
+          connection and try again.
+        </p>
+
+        <Button
+          type="button"
+          size="lg"
+          className="mt-6 w-full bg-green-600 hover:bg-green-700"
+          onClick={onRetry}>
+          <RotateCw className="size-4" />
+          Try Again
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// Loading Skeleton
+function OrdersSkeleton() {
+  return (
+    <div className="mx-auto mb-18 max-w-7xl space-y-7 p-4 md:p-2">
+      <Skeleton className="h-40 w-full rounded-3xl" />
+
+      {/* Statistics Skeleton */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="space-y-3 rounded-2xl border bg-card p-4">
+            <Skeleton className="size-12 rounded-xl" />
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-8 w-12" />
+          </div>
+        ))}
+      </div>
+
+      {/* Filter Skeleton */}
+      <div className="space-y-4 rounded-2xl border bg-card p-5">
+        <Skeleton className="h-11 w-full rounded-xl" />
+
+        <div className="flex flex-wrap gap-2">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-8 w-24 rounded-full" />
+          ))}
+        </div>
+      </div>
+
+      <Skeleton className="h-7 w-40" />
+
+      {/* Order Cards Skeleton */}
+      <div className="space-y-4">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="space-y-4 rounded-2xl border bg-card p-5">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-20 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

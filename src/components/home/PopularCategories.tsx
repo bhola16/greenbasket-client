@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { getAllProducts, getProductCategories } from "@/lib/shop-product-api";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Package } from "lucide-react";
+import { ArrowUpRight, Package, AlertCircle, RefreshCw } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { getAllProducts, getProductCategories } from "@/lib/shop-product-api";
-
-
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 interface CategoryItem {
   name: string;
@@ -37,8 +36,7 @@ export function PopularCategories() {
         ]);
 
         const availableProducts = products.filter(
-          (product) =>
-            product.status === "available" && product.stock > 0,
+          (product) => product.status === "available" && product.stock > 0,
         );
 
         const categoryItems: CategoryItem[] = categoryNames
@@ -65,11 +63,14 @@ export function PopularCategories() {
         if (!cancelled) {
           setCategories(categoryItems);
         }
-      } catch (err) {
-        console.error("Failed to fetch categories:", err);
-
+      } catch {
         if (!cancelled) {
-          setError("Unable to load categories. Please try again.");
+          setCategories([]);
+          setError("Unable to load popular categories. Please try again.");
+
+          toast.error("Failed to load popular categories", {
+            id: "popular-categories-error",
+          });
         }
       } finally {
         if (!cancelled) {
@@ -106,8 +107,8 @@ export function PopularCategories() {
             </h2>
 
             <p className="mt-4 text-base leading-7 text-gray-600 dark:text-muted-foreground">
-              Find everything you need for your kitchen from our
-              carefully selected grocery categories.
+              Find everything you need for your kitchen from our carefully
+              selected grocery categories.
             </p>
           </div>
 
@@ -120,7 +121,7 @@ export function PopularCategories() {
           </Link>
         </motion.div>
 
-        {/* Category Cards */}
+        {/* Loading */}
         {loading ? (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, index) => (
@@ -131,22 +132,40 @@ export function PopularCategories() {
             ))}
           </div>
         ) : error ? (
-          <div className="py-12 text-center">
-            <p className="text-sm text-red-500">{error}</p>
+          /* Error */
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900 dark:bg-red-950/20">
+            <AlertCircle className="mb-3 size-10 text-red-500" />
+
+            <h3 className="text-lg font-semibold text-red-600">
+              Something went wrong
+            </h3>
+
+            <p className="mt-2 text-sm text-muted-foreground">{error}</p>
 
             <button
               type="button"
-              onClick={() => setRetry((prev) => prev + 1)}
-              className="mt-4 font-semibold text-green-600 hover:text-green-700"
+              onClick={() => {
+                setLoading(true);
+                setError("");
+                setRetry((prev) => prev + 1);
+              }}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 font-medium text-white transition-colors hover:bg-green-700"
             >
+              <RefreshCw size={16} />
               Try Again
             </button>
           </div>
         ) : categories.length === 0 ? (
-          <p className="py-12 text-center text-muted-foreground">
-            No product categories available.
-          </p>
+          /* Empty State */
+          <div className="py-12 text-center">
+            <Package className="mx-auto mb-3 size-10 text-muted-foreground" />
+
+            <p className="text-muted-foreground">
+              No product categories available.
+            </p>
+          </div>
         ) : (
+          /* Category Cards */
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {categories.map((category, index) => (
               <motion.div

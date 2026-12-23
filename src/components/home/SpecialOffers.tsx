@@ -3,7 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight, Clock, Flame } from "lucide-react";
+import {
+  ArrowRight,
+  Clock,
+  Flame,
+  AlertCircle,
+  RefreshCw,
+  Package,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import ProductCard from "@/components/shared/Product-Card";
@@ -12,45 +19,55 @@ import { getAllProducts, type Product } from "@/lib/shop-product-api";
 export default function SpecialOffers() {
   const [offers, setOffers] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
 
-   const loadOffers = async () => {
-     try {
-       const data = await getAllProducts();
+    const loadOffers = async () => {
+      try {
+        setLoading(true);
+        setError("");
 
-      const discountedProducts = data
-        .filter(
-          (product) =>
-            product.discount > 0 &&
-            product.price > product.discount &&
-            product.status === "available" &&
-            product.stock > 0,
-        )
-        .sort((a, b) => b.discount - a.discount)
-        .slice(0, 6);
+        const data = await getAllProducts();
 
-      if (!cancelled) {
-        setOffers(discountedProducts);
+        const discountedProducts = data
+          .filter(
+            (product) =>
+              product.discount > 0 &&
+              product.price > product.discount &&
+              product.status === "available" &&
+              product.stock > 0,
+          )
+          .sort((a, b) => b.discount - a.discount)
+          .slice(0, 6);
+
+        if (!cancelled) {
+          setOffers(discountedProducts);
+        }
+      } catch {
+        if (!cancelled) {
+          setOffers([]);
+          setError("Unable to load special offers. Please try again.");
+
+          toast.error("Failed to load special offers", {
+            id: "special-offers-error",
+          });
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
-     } catch {
-       if (!cancelled) {
-         toast.error("Failed to load special offers.");
-       }
-     } finally {
-       if (!cancelled) {
-         setLoading(false);
-       }
-     }
-   };
+    };
 
     void loadOffers();
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [retry]);
 
   return (
     <section className="relative overflow-hidden bg-green-50/80 py-10 dark:bg-green-950/10 sm:py-12">
@@ -88,16 +105,50 @@ export default function SpecialOffers() {
           </Link>
         </motion.div>
 
-        {/* Offer Cards */}
+        {/* Loading State */}
         {loading ? (
-          <div className="py-16 text-center text-muted-foreground">
-            Loading special offers...
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div
+                key={index}
+                className="h-80 animate-pulse rounded-2xl bg-muted"
+              />
+            ))}
+          </div>
+        ) : error ? (
+          /* Error State */
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900 dark:bg-red-950/20">
+            <AlertCircle className="mb-3 size-10 text-red-500" />
+
+            <h3 className="text-lg font-semibold text-red-600">
+              Something went wrong
+            </h3>
+
+            <p className="mt-2 text-sm text-muted-foreground">{error}</p>
+
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                setError("");
+                setRetry((prev) => prev + 1);
+              }}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 font-medium text-white transition-colors hover:bg-green-700">
+              <RefreshCw size={16} />
+              Try Again
+            </button>
           </div>
         ) : offers.length === 0 ? (
-          <div className="py-16 text-center text-muted-foreground">
-            No special offers available right now.
+          /* Empty State */
+          <div className="py-12 text-center">
+            <Package className="mx-auto mb-3 size-10 text-muted-foreground" />
+
+            <p className="text-muted-foreground">
+              No special offers available right now.
+            </p>
           </div>
         ) : (
+          /* Offer Cards */
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {offers.map((product, index) => (
               <motion.div
@@ -116,7 +167,7 @@ export default function SpecialOffers() {
         )}
 
         {/* Bottom Banner */}
-        {!loading && offers.length > 0 && (
+        {!loading && !error && offers.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
