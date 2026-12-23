@@ -22,9 +22,10 @@ import {
   ShieldCheck,
   Loader2,
   LayoutDashboard,
+  AlertCircle,
 } from "lucide-react";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -97,17 +98,21 @@ function formatDate(date: string) {
   });
 }
 
+// ==================== Status Badge ====================
+
 function StatusBadge({ status }: { status: StoreStatus }) {
-  const styles = {
+  const styles: Record<StoreStatus, string> = {
     pending:
       "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900",
+
     approved:
       "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900",
+
     rejected:
       "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-400 dark:border-red-900",
   };
 
-  const dots = {
+  const dots: Record<StoreStatus, string> = {
     pending: "bg-amber-500",
     approved: "bg-emerald-500",
     rejected: "bg-red-500",
@@ -116,11 +121,80 @@ function StatusBadge({ status }: { status: StoreStatus }) {
   return (
     <Badge
       variant="outline"
-      className={`gap-1.5 rounded-full px-2.5 py-1 font-medium capitalize ${styles[status]}`}
-    >
+      className={`gap-1.5 rounded-full px-2.5 py-1 font-medium capitalize ${styles[status]}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${dots[status]}`} />
+
       {status}
     </Badge>
+  );
+}
+
+// ==================== Loading Skeleton ====================
+
+function ApplicationsSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-2">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-4 w-28" />
+      </div>
+
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-14 w-14 rounded-2xl" />
+
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-4 w-72 max-w-full" />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <Card key={index} className="rounded-2xl">
+            <CardContent className="flex items-center justify-between p-5">
+              <div className="space-y-3">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-9 w-14" />
+              </div>
+
+              <Skeleton className="h-12 w-12 rounded-xl" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Card className="overflow-hidden rounded-2xl">
+        <div className="space-y-5 border-b p-5 md:p-6">
+          <div className="space-y-2">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-4 w-64 max-w-full" />
+          </div>
+
+          <div className="flex flex-col gap-3 md:flex-row">
+            <Skeleton className="h-10 flex-1 rounded-lg" />
+            <Skeleton className="h-10 w-40 rounded-lg" />
+            <Skeleton className="h-10 w-24 rounded-lg" />
+          </div>
+        </div>
+
+        <CardContent className="space-y-4 p-5">
+          <Skeleton className="h-10 w-full" />
+
+          {Array.from({ length: 5 }).map((_, index) => (
+            <div key={index} className="flex items-center gap-4">
+              <Skeleton className="h-10 w-10 rounded-xl" />
+
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-3 w-28" />
+              </div>
+
+              <Skeleton className="h-6 w-20 rounded-full" />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
@@ -128,8 +202,10 @@ function StatusBadge({ status }: { status: StoreStatus }) {
 
 export default function StoreApplicationsPage() {
   const [applications, setApplications] = useState<StoreApplication[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
@@ -146,8 +222,10 @@ export default function StoreApplicationsPage() {
 
   // ==================== Fetch Applications ====================
 
-  async function fetchApplications(isRefresh = false) {
+  const fetchApplications = useCallback(async (isRefresh = false) => {
     try {
+      setError("");
+
       if (isRefresh) {
         setRefreshing(true);
       } else {
@@ -159,34 +237,38 @@ export default function StoreApplicationsPage() {
       setApplications(data);
 
       if (isRefresh) {
-        toast.success("Applications refreshed successfully");
+        toast.success("Applications refreshed successfully.");
       }
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to load applications"
-      );
+      const message =
+        error instanceof Error ? error.message : "Failed to load applications.";
+
+      setError(message);
+
+      toast.error(message);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     void fetchApplications();
-  }, []);
+  }, [fetchApplications]);
 
   // ==================== Statistics ====================
 
   const stats = useMemo(
     () => ({
       total: applications.length,
+
       pending: applications.filter((app) => app.status === "pending").length,
+
       approved: applications.filter((app) => app.status === "approved").length,
+
       rejected: applications.filter((app) => app.status === "rejected").length,
     }),
-    [applications]
+    [applications],
   );
 
   const statCards = [
@@ -237,32 +319,42 @@ export default function StoreApplicationsPage() {
     });
   }, [applications, search, statusFilter]);
 
+  // ==================== Pagination ====================
+
   const totalPages = Math.max(
     1,
-    Math.ceil(filteredApplications.length / ITEMS_PER_PAGE)
+    Math.ceil(filteredApplications.length / ITEMS_PER_PAGE),
   );
 
   const currentPage = Math.min(page, totalPages);
 
   const paginatedApplications = filteredApplications.slice(
     (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
+    currentPage * ITEMS_PER_PAGE,
   );
+
+  function clearFilters() {
+    setSearch("");
+    setStatusFilter("all");
+    setPage(1);
+  }
 
   // ==================== Status Update ====================
 
   async function handleStatusChange(
     application: StoreApplication,
     status: StoreStatus,
-    reason?: string
+    reason?: string,
   ) {
+    if (processingId) return;
+
     if (application.status === "approved") {
-      toast.error("Approved applications cannot be modified");
+      toast.error("Approved applications cannot be modified.");
       return;
     }
 
     if (status === "rejected" && !reason?.trim()) {
-      toast.error("Please provide a rejection reason");
+      toast.error("Please provide a rejection reason.");
       return;
     }
 
@@ -272,7 +364,7 @@ export default function StoreApplicationsPage() {
       await updateStoreApplicationStatus(
         application._id,
         status,
-        reason?.trim()
+        reason?.trim(),
       );
 
       setApplications((previous) =>
@@ -284,25 +376,28 @@ export default function StoreApplicationsPage() {
                 rejectionReason:
                   status === "rejected" ? reason?.trim() : undefined,
               }
-            : app
-        )
+            : app,
+        ),
       );
 
-      toast.success(`Application ${status} successfully`);
+      toast.success(`Application ${status} successfully.`);
 
       setRejectOpen(false);
+      setDetailsOpen(false);
       setRejectionReason("");
       setSelectedApplication(null);
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "Failed to update application"
+          : "Failed to update application.",
       );
     } finally {
       setProcessingId(null);
     }
   }
+
+  // ==================== Dialog Handlers ====================
 
   function openDetails(application: StoreApplication) {
     setSelectedApplication(application);
@@ -315,17 +410,64 @@ export default function StoreApplicationsPage() {
     setRejectOpen(true);
   }
 
-  // ==================== Render ====================
+  // ==================== Loading State ====================
+
+  if (loading) {
+    return (
+      <main className="min-h-screen bg-[#f7f9f7] p-4 dark:bg-background md:p-6 lg:p-8">
+        <div className="mx-auto max-w-[1600px]">
+          <ApplicationsSkeleton />
+        </div>
+      </main>
+    );
+  }
+
+  // ==================== API Error State ====================
+
+  if (error && applications.length === 0) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center p-4">
+        <Card className="w-full max-w-md rounded-2xl text-center">
+          <div className="space-y-4 p-6">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
+              <AlertCircle className="h-8 w-8 text-destructive" />
+            </div>
+
+            <h2 className="text-2xl font-semibold">
+              Failed to Load Applications
+            </h2>
+
+            <p className="text-sm text-muted-foreground">{error}</p>
+
+            <Button
+              onClick={() => void fetchApplications(true)}
+              disabled={refreshing}
+              className="gap-2">
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              />
+
+              {refreshing ? "Retrying..." : "Try Again"}
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  // ==================== Main Render ====================
 
   return (
-    <main className="min-h-screen bg-[#f7f9f7] p-4 dark:bg-background md:p-6 lg:p-8">
+    <main className="min-h-screen sm:mb-18 bg-[#f7f9f7] p-4 dark:bg-background md:p-6 lg:p-8">
       <div className="mx-auto max-w-[1600px] space-y-6">
-
         {/* Breadcrumb */}
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <LayoutDashboard className="h-4 w-4" />
+
           <span>Admin Dashboard</span>
+
           <ChevronRight className="h-3.5 w-3.5" />
+
           <span className="font-medium text-foreground">
             Store Applications
           </span>
@@ -358,26 +500,20 @@ export default function StoreApplicationsPage() {
             return (
               <Card
                 key={stat.title}
-                className="rounded-2xl border-border/70 bg-card shadow-sm transition-shadow hover:shadow-md"
-              >
-                <CardContent className="flex items-center justify-between p-5">
+                className="rounded-2xl border-border/70 bg-card shadow-sm transition-shadow hover:shadow-md">
+                <CardContent className="flex items-center justify-between gap-3 p-5">
                   <div className="space-y-2">
                     <p className="text-sm font-medium text-muted-foreground">
                       {stat.title}
                     </p>
 
-                    {loading ? (
-                      <Skeleton className="h-9 w-14" />
-                    ) : (
-                      <p className="text-3xl font-bold tracking-tight">
-                        {stat.count}
-                      </p>
-                    )}
+                    <p className="text-3xl font-bold tracking-tight">
+                      {stat.count}
+                    </p>
                   </div>
 
                   <div
-                    className={`flex h-12 w-12 items-center justify-center rounded-xl ${stat.bg} ${stat.color}`}
-                  >
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${stat.bg} ${stat.color}`}>
                     <Icon className="h-6 w-6" />
                   </div>
                 </CardContent>
@@ -387,8 +523,7 @@ export default function StoreApplicationsPage() {
         </div>
 
         {/* Applications Table Card */}
-        <Card className="overflow-hidden rounded-2xl border-border/70 bg-card shadow-sm">
-
+        <Card className="min-w-0 overflow-hidden rounded-2xl border-border/70 bg-card shadow-sm">
           {/* Table Header */}
           <div className="space-y-5 border-b p-5 md:p-6">
             <div>
@@ -403,7 +538,6 @@ export default function StoreApplicationsPage() {
 
             {/* Search and Filters */}
             <div className="flex flex-col gap-3 md:flex-row md:items-center">
-
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
@@ -423,8 +557,7 @@ export default function StoreApplicationsPage() {
                 onValueChange={(value) => {
                   setStatusFilter(value as FilterStatus);
                   setPage(1);
-                }}
-              >
+                }}>
                 <SelectTrigger className="h-10 w-full rounded-lg md:w-[170px]">
                   <SelectValue placeholder="Filter status" />
                 </SelectTrigger>
@@ -440,39 +573,44 @@ export default function StoreApplicationsPage() {
               <Button
                 variant="outline"
                 className="h-10 gap-2 rounded-lg"
-                disabled={refreshing || loading}
-                onClick={() => void fetchApplications(true)}
-              >
+                disabled={refreshing || !!processingId}
+                onClick={() => void fetchApplications(true)}>
                 <RefreshCw
-                  className={`h-4 w-4 ${
-                    refreshing ? "animate-spin" : ""
-                  }`}
+                  className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
                 />
-                Refresh
+
+                {refreshing ? "Refreshing..." : "Refresh"}
               </Button>
             </div>
+
+            {/* Refresh Error */}
+            {error && (
+              <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {error}
+              </div>
+            )}
           </div>
 
           {/* Applications Table */}
-          <div className="overflow-x-auto">
+          <div className="w-full overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   <TableHead className="min-w-[210px] pl-6">
                     Store Name
                   </TableHead>
-                  <TableHead className="min-w-[210px]">
-                    Manager Email
-                  </TableHead>
-                  <TableHead className="min-w-[155px]">
-                    Phone Number
-                  </TableHead>
+
+                  <TableHead className="min-w-[210px]">Manager Email</TableHead>
+
+                  <TableHead className="min-w-[155px]">Phone Number</TableHead>
+
                   <TableHead className="min-w-[150px]">
                     Application Date
                   </TableHead>
-                  <TableHead className="min-w-[120px]">
-                    Status
-                  </TableHead>
+
+                  <TableHead className="min-w-[120px]">Status</TableHead>
+
                   <TableHead className="w-[90px] pr-6 text-right">
                     Actions
                   </TableHead>
@@ -480,45 +618,46 @@ export default function StoreApplicationsPage() {
               </TableHeader>
 
               <TableBody>
-
-                {/* Loading Skeleton */}
-                {loading ? (
-                  Array.from({ length: 5 }).map((_, index) => (
-                    <TableRow key={index}>
-                      {Array.from({ length: 6 }).map((_, cell) => (
-                        <TableCell key={cell} className="py-5">
-                          <Skeleton className="h-5 w-full min-w-[60px]" />
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))
-                ) : paginatedApplications.length === 0 ? (
+                {/* Empty State */}
+                {paginatedApplications.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="h-64">
                       <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
-                        <div className="rounded-full bg-muted p-4">
+                        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
                           <Store className="h-8 w-8 text-muted-foreground" />
                         </div>
 
-                        <h3 className="font-semibold">
-                          No applications found
+                        <h3 className="text-lg font-semibold">
+                          No Applications Found
                         </h3>
 
-                        <p className="text-sm text-muted-foreground">
-                          Try changing your search or status filter.
+                        <p className="max-w-sm text-sm text-muted-foreground">
+                          {search || statusFilter !== "all"
+                            ? "Try changing your search or status filter."
+                            : "New store registration applications will appear here."}
                         </p>
 
-                        {(search || statusFilter !== "all") && (
+                        {search || statusFilter !== "all" ? (
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => {
-                              setSearch("");
-                              setStatusFilter("all");
-                              setPage(1);
-                            }}
-                          >
-                            Clear filters
+                            onClick={clearFilters}>
+                            Clear Filters
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={refreshing}
+                            onClick={() => void fetchApplications(true)}
+                            className="gap-2">
+                            <RefreshCw
+                              className={`h-4 w-4 ${
+                                refreshing ? "animate-spin" : ""
+                              }`}
+                            />
+
+                            {refreshing ? "Refreshing..." : "Refresh"}
                           </Button>
                         )}
                       </div>
@@ -528,9 +667,7 @@ export default function StoreApplicationsPage() {
                   paginatedApplications.map((application) => (
                     <TableRow
                       key={application._id}
-                      className="transition-colors hover:bg-muted/40"
-                    >
-
+                      className="transition-colors hover:bg-muted/40">
                       {/* Store Name */}
                       <TableCell className="py-4 pl-6">
                         <div className="flex items-center gap-3">
@@ -573,11 +710,10 @@ export default function StoreApplicationsPage() {
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8 rounded-lg"
-                                disabled={processingId === application._id}
+                                disabled={!!processingId || refreshing}
                                 aria-label="Application actions"
                               />
-                            }
-                          >
+                            }>
                             {processingId === application._id ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
                             ) : (
@@ -585,19 +721,16 @@ export default function StoreApplicationsPage() {
                             )}
                           </DropdownMenuTrigger>
 
-                          <DropdownMenuContent
-                            align="end"
-                            className="w-52"
-                          >
+                          <DropdownMenuContent align="end" className="w-52">
                             <DropdownMenuItem
-                              onClick={() => openDetails(application)}
-                            >
+                              onClick={() => openDetails(application)}>
                               <Eye className="mr-2 h-4 w-4" />
                               View Details
                             </DropdownMenuItem>
 
                             <DropdownMenuSeparator />
 
+                            {/* Approve */}
                             <DropdownMenuItem
                               disabled={
                                 application.status === "approved" ||
@@ -605,16 +738,13 @@ export default function StoreApplicationsPage() {
                               }
                               className="text-emerald-600 dark:text-emerald-400"
                               onClick={() =>
-                                void handleStatusChange(
-                                  application,
-                                  "approved"
-                                )
-                              }
-                            >
+                                void handleStatusChange(application, "approved")
+                              }>
                               <Check className="mr-2 h-4 w-4" />
                               Approve
                             </DropdownMenuItem>
 
+                            {/* Reject */}
                             <DropdownMenuItem
                               disabled={
                                 application.status === "approved" ||
@@ -622,12 +752,12 @@ export default function StoreApplicationsPage() {
                                 !!processingId
                               }
                               className="text-red-600 dark:text-red-400"
-                              onClick={() => openReject(application)}
-                            >
+                              onClick={() => openReject(application)}>
                               <X className="mr-2 h-4 w-4" />
                               Reject
                             </DropdownMenuItem>
 
+                            {/* Set Pending */}
                             <DropdownMenuItem
                               disabled={
                                 application.status === "approved" ||
@@ -635,23 +765,20 @@ export default function StoreApplicationsPage() {
                                 !!processingId
                               }
                               onClick={() =>
-                                void handleStatusChange(
-                                  application,
-                                  "pending"
-                                )
-                              }
-                            >
+                                void handleStatusChange(application, "pending")
+                              }>
                               <RotateCcw className="mr-2 h-4 w-4" />
                               Set Pending
                             </DropdownMenuItem>
 
+                            {/* Locked Status */}
                             {application.status === "approved" && (
                               <>
                                 <DropdownMenuSeparator />
 
                                 <div className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
                                   <ShieldCheck className="h-3.5 w-3.5" />
-                                  Status locked
+                                  Status Locked
                                 </div>
                               </>
                             )}
@@ -666,9 +793,8 @@ export default function StoreApplicationsPage() {
           </div>
 
           {/* Pagination */}
-          {!loading && filteredApplications.length > 0 && (
+          {filteredApplications.length > 0 && (
             <div className="flex flex-col items-center justify-between gap-4 border-t px-6 py-4 sm:flex-row">
-
               <p className="text-sm text-muted-foreground">
                 Showing{" "}
                 <span className="font-medium text-foreground">
@@ -678,7 +804,7 @@ export default function StoreApplicationsPage() {
                 <span className="font-medium text-foreground">
                   {Math.min(
                     currentPage * ITEMS_PER_PAGE,
-                    filteredApplications.length
+                    filteredApplications.length,
                   )}
                 </span>
                 {" of "}
@@ -694,8 +820,7 @@ export default function StoreApplicationsPage() {
                   size="icon"
                   disabled={currentPage === 1}
                   onClick={() => setPage(currentPage - 1)}
-                  aria-label="Previous page"
-                >
+                  aria-label="Previous page">
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
 
@@ -708,8 +833,7 @@ export default function StoreApplicationsPage() {
                   size="icon"
                   disabled={currentPage === totalPages}
                   onClick={() => setPage(currentPage + 1)}
-                  aria-label="Next page"
-                >
+                  aria-label="Next page">
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -720,13 +844,18 @@ export default function StoreApplicationsPage() {
 
       {/* ==================== Details Dialog ==================== */}
 
-      <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-lg">
+      <Dialog
+        open={detailsOpen}
+        onOpenChange={(open) => {
+          setDetailsOpen(open);
 
+          if (!open) {
+            setSelectedApplication(null);
+          }
+        }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-xl">
-              Application Details
-            </DialogTitle>
+            <DialogTitle className="text-xl">Application Details</DialogTitle>
 
             <DialogDescription>
               Review the store registration information.
@@ -735,7 +864,6 @@ export default function StoreApplicationsPage() {
 
           {selectedApplication && (
             <div className="space-y-5">
-
               {/* Store Header */}
               <div className="flex items-center gap-3 rounded-xl border bg-muted/30 p-4">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
@@ -755,67 +883,80 @@ export default function StoreApplicationsPage() {
 
               {/* Application Information */}
               <div className="space-y-4">
-
+                {/* Email */}
                 <div className="flex items-start gap-3">
                   <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+
                   <div className="min-w-0">
                     <p className="text-xs text-muted-foreground">
                       Manager Email
                     </p>
+
                     <p className="break-all text-sm font-medium">
                       {selectedApplication.managerEmail}
                     </p>
                   </div>
                 </div>
 
+                {/* Phone */}
                 <div className="flex items-start gap-3">
                   <Phone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+
                   <div>
                     <p className="text-xs text-muted-foreground">
                       Phone Number
                     </p>
+
                     <p className="text-sm font-medium">
                       {selectedApplication.phone}
                     </p>
                   </div>
                 </div>
 
+                {/* Address */}
                 <div className="flex items-start gap-3">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+
                   <div>
                     <p className="text-xs text-muted-foreground">
                       Store Address
                     </p>
+
                     <p className="text-sm font-medium">
                       {selectedApplication.address}
                     </p>
                   </div>
                 </div>
 
+                {/* Date */}
                 <div className="flex items-start gap-3">
                   <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+
                   <div>
                     <p className="text-xs text-muted-foreground">
                       Application Date
                     </p>
+
                     <p className="text-sm font-medium">
                       {formatDate(selectedApplication.createdAt)}
                     </p>
                   </div>
                 </div>
 
+                {/* Description */}
                 <div className="flex items-start gap-3">
                   <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+
                   <div>
-                    <p className="text-xs text-muted-foreground">
-                      Description
-                    </p>
+                    <p className="text-xs text-muted-foreground">Description</p>
+
                     <p className="text-sm leading-relaxed">
-                      {selectedApplication.description}
+                      {selectedApplication.description || "—"}
                     </p>
                   </div>
                 </div>
 
+                {/* Rejection Reason */}
                 {selectedApplication.status === "rejected" &&
                   selectedApplication.rejectionReason && (
                     <div className="rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/30">
@@ -828,6 +969,18 @@ export default function StoreApplicationsPage() {
                       </p>
                     </div>
                   )}
+
+                {/* Approved Notice */}
+                {selectedApplication.status === "approved" && (
+                  <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
+                    <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+
+                    <p className="text-sm text-emerald-700 dark:text-emerald-400">
+                      This application is approved. Its status is locked and
+                      cannot be modified.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -835,8 +988,10 @@ export default function StoreApplicationsPage() {
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setDetailsOpen(false)}
-            >
+              onClick={() => {
+                setDetailsOpen(false);
+                setSelectedApplication(null);
+              }}>
               Close
             </Button>
           </DialogFooter>
@@ -848,15 +1003,18 @@ export default function StoreApplicationsPage() {
       <Dialog
         open={rejectOpen}
         onOpenChange={(open) => {
-          if (!processingId) {
-            setRejectOpen(open);
-          }
-        }}
-      >
-        <DialogContent className="rounded-2xl sm:max-w-md">
+          if (processingId) return;
 
+          setRejectOpen(open);
+
+          if (!open) {
+            setRejectionReason("");
+            setSelectedApplication(null);
+          }
+        }}>
+        <DialogContent className="rounded-2xl sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
+            <DialogTitle className="flex items-center gap-2 text-destructive">
               <XCircle className="h-5 w-5" />
               Reject Application
             </DialogTitle>
@@ -871,10 +1029,7 @@ export default function StoreApplicationsPage() {
           </DialogHeader>
 
           <div className="space-y-2">
-            <label
-              htmlFor="rejectionReason"
-              className="text-sm font-medium"
-            >
+            <label htmlFor="rejectionReason" className="text-sm font-medium">
               Rejection Reason
             </label>
 
@@ -883,7 +1038,7 @@ export default function StoreApplicationsPage() {
               placeholder="Write the reason for rejection..."
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}
-              className="min-h-[110px] mt-2 resize-y"
+              className="min-h-[110px] resize-y"
               disabled={!!processingId}
             />
           </div>
@@ -895,8 +1050,8 @@ export default function StoreApplicationsPage() {
               onClick={() => {
                 setRejectOpen(false);
                 setRejectionReason("");
-              }}
-            >
+                setSelectedApplication(null);
+              }}>
               Cancel
             </Button>
 
@@ -908,18 +1063,17 @@ export default function StoreApplicationsPage() {
                   void handleStatusChange(
                     selectedApplication,
                     "rejected",
-                    rejectionReason
+                    rejectionReason,
                   );
                 }
-              }}
-            >
+              }}>
               {processingId ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
                 <X className="mr-2 h-4 w-4" />
               )}
 
-              Confirm Rejection
+              {processingId ? "Rejecting..." : "Confirm Rejection"}
             </Button>
           </DialogFooter>
         </DialogContent>

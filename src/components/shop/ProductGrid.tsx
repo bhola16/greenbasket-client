@@ -2,14 +2,15 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import ProductGridSkeleton from "./ProductGridSkeleton";
 import { getAllProducts, Product } from "@/lib/shop-product-api";
 import { PackageOpen, Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import ProductGridSkeleton from "./ProductGridSkeleton";
 
-import CategoryFilter from "./ProductFilter";
 import ProductCard from "../shared/Product-Card";
+import CategoryFilter from "./ProductFilter";
+import { toast } from "sonner";
 
 const PRODUCTS_PER_PAGE = 10;
 
@@ -32,35 +33,38 @@ const ProductGrid = () => {
   const hasFilters = search.trim() !== "" || category !== "All";
 
   // Fetch products
-useEffect(() => {
-  let cancelled = false;
+  useEffect(() => {
+    let cancelled = false;
 
-  setLoading(true);
-  setError("");
+    setLoading(true);
+    setError("");
 
-  const timer = setTimeout(async () => {
-    try {
-      const data = await getAllProducts(category, search);
+    const timer = setTimeout(async () => {
+      try {
+        const data = await getAllProducts(category, search);
 
-      if (!cancelled) {
-        setProducts(data);
+        if (!cancelled) {
+          setProducts(data);
+        }
+      } catch {
+        if (!cancelled) {
+          const message = "Failed to load products. Please try again.";
+
+          setError(message);
+          toast.error(message);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
-    } catch {
-      if (!cancelled) {
-        setError("Failed to load products.");
-      }
-    } finally {
-      if (!cancelled) {
-        setLoading(false);
-      }
-    }
-  }, 400);
+    }, 400);
 
-  return () => {
-    cancelled = true;
-    clearTimeout(timer);
-  };
-}, [category, search]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [category, search]);
 
   // Pagination
   const totalPages = Math.ceil(products.length / PRODUCTS_PER_PAGE);
@@ -172,10 +176,14 @@ useEffect(() => {
 
       {/* Loading State */}
       {loading ? (
-       <ProductGridSkeleton/>
+        <ProductGridSkeleton />
       ) : error ? (
-        <div className="rounded-2xl border bg-card p-8 text-center">
-          <p className="text-destructive">{error}</p>
+        <div className="flex flex-col items-center gap-3 rounded-2xl border bg-card p-8 text-center">
+          <p className="text-lg font-semibold text-destructive">
+            Unable to load products
+          </p>
+
+          <p className="text-sm text-muted-foreground">{error}</p>
         </div>
       ) : products.length === 0 ? (
         /* Empty State */

@@ -2,7 +2,7 @@ import ProductGrid from "@/components/shop/ProductGrid";
 
 const ShopPage = () => {
   return (
-    <main className="min-h-screen bg-background">
+    <main className="min-h-screen sm:mb-15 bg-background">
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-10">
         {/* Page Header */}
         <div className="space-y-2">

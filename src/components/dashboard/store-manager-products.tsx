@@ -1,21 +1,23 @@
 "use client";
 
 import {
+  Boxes,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Loader2,
   Package,
   Pencil,
   Plus,
   Search,
-  Trash2,
-  X,
   ShoppingBag,
   Tags,
-  Boxes,
+  Trash2,
+  X,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import type { Product, UpdateProductInput } from "@/lib/manager/product-api";
@@ -31,8 +33,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+
 import {
   Card,
   CardContent,
@@ -40,6 +44,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+
 import {
   Dialog,
   DialogContent,
@@ -48,8 +53,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+
 import {
   Select,
   SelectContent,
@@ -57,12 +64,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+
 import { Textarea } from "@/components/ui/textarea";
 
 interface StoreManagerProductsProps {
   products: Product[];
   setProducts: React.Dispatch<React.SetStateAction<Product[]>>;
 }
+
+const ITEMS_PER_PAGE = 10;
 
 const categories = [
   "Fruits",
@@ -92,6 +102,8 @@ const emptyForm: UpdateProductInput = {
   stock: 0,
 };
 
+type StockFilter = "all" | "in-stock" | "low-stock" | "out-of-stock";
+
 function getFinalPrice(price: number, discount: number) {
   return Math.max(0, price - discount);
 }
@@ -101,22 +113,21 @@ export default function StoreManagerProducts({
   setProducts,
 }: StoreManagerProductsProps) {
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [stockFilter, setStockFilter] = useState<StockFilter>("all");
+  const [currentPage, setCurrentPage] = useState(1);
+
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+
   const [formData, setFormData] = useState<UpdateProductInput>(emptyForm);
+
   const [updating, setUpdating] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const filteredProducts = products.filter((product) => {
-    const query = search.trim().toLowerCase();
-
-    return (
-      product.name.toLowerCase().includes(query) ||
-      product.category.toLowerCase().includes(query)
-    );
-  });
-
-  const availableProducts = products.filter(
+  // Statistics
+  const inStockProducts = products.filter(
     (product) => product.stock > 0,
   ).length;
 
@@ -128,6 +139,63 @@ export default function StoreManagerProducts({
     (product) => product.discount > 0,
   ).length;
 
+  // Search and filters
+  const filteredProducts = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return products.filter((product) => {
+      const matchesSearch =
+        product.name.toLowerCase().includes(query) ||
+        product.category.toLowerCase().includes(query);
+
+      const matchesCategory =
+        categoryFilter === "all" || product.category === categoryFilter;
+
+      let matchesStock = true;
+
+      if (stockFilter === "in-stock") {
+        matchesStock = product.stock > 0;
+      }
+
+      if (stockFilter === "low-stock") {
+        matchesStock = product.stock > 0 && product.stock <= 10;
+      }
+
+      if (stockFilter === "out-of-stock") {
+        matchesStock = product.stock <= 0;
+      }
+
+      return matchesSearch && matchesCategory && matchesStock;
+    });
+  }, [products, search, categoryFilter, stockFilter]);
+
+  // Pagination
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredProducts.length / ITEMS_PER_PAGE),
+  );
+
+  const page = Math.min(currentPage, totalPages);
+
+  const paginatedProducts = filteredProducts.slice(
+    (page - 1) * ITEMS_PER_PAGE,
+    page * ITEMS_PER_PAGE,
+  );
+
+  const hasFilters =
+    search.trim() !== "" || categoryFilter !== "all" || stockFilter !== "all";
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, categoryFilter, stockFilter]);
+
+  function clearFilters() {
+    setSearch("");
+    setCategoryFilter("all");
+    setStockFilter("all");
+    setCurrentPage(1);
+  }
+
   function openEditDialog(product: Product) {
     setEditingProduct(product);
 
@@ -138,7 +206,7 @@ export default function StoreManagerProducts({
       category: product.category,
       price: product.price,
       unit: product.unit,
-      discount: product.discount,
+      discount: product.discount || 0,
       stock: product.stock,
     });
   }
@@ -169,7 +237,7 @@ export default function StoreManagerProducts({
   async function handleUpdate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!editingProduct) return;
+    if (!editingProduct || updating) return;
 
     if (!formData.name.trim()) {
       toast.error("Product name is required.");
@@ -177,12 +245,12 @@ export default function StoreManagerProducts({
     }
 
     if (!formData.category) {
-      toast.error("Please select a product category.");
+      toast.error("Please select a category.");
       return;
     }
 
     if (!formData.unit) {
-      toast.error("Please select a product unit.");
+      toast.error("Please select a unit.");
       return;
     }
 
@@ -201,7 +269,7 @@ export default function StoreManagerProducts({
       formData.discount < 0 ||
       formData.discount > formData.price
     ) {
-      toast.error("Discount must be between 0 and the product price.");
+      toast.error("Discount must be between 0 and the price.");
       return;
     }
 
@@ -223,12 +291,13 @@ export default function StoreManagerProducts({
 
       setProducts((previous) =>
         previous.map((product) =>
-          product._id === updatedProduct._id ? updatedProduct : product,
+          product._id === editingProduct._id ? updatedProduct : product,
         ),
       );
 
       setEditingProduct(null);
       setFormData(emptyForm);
+
       toast.success("Product updated successfully.");
     } catch (error) {
       toast.error(
@@ -240,7 +309,7 @@ export default function StoreManagerProducts({
   }
 
   async function handleDelete() {
-    if (!deletingProduct) return;
+    if (!deletingProduct || deleting) return;
 
     try {
       setDeleting(true);
@@ -252,6 +321,7 @@ export default function StoreManagerProducts({
       );
 
       setDeletingProduct(null);
+
       toast.success("Product deleted successfully.");
     } catch (error) {
       toast.error(
@@ -264,7 +334,7 @@ export default function StoreManagerProducts({
 
   return (
     <>
-      <div className="space-y-6">
+      <div className="space-y-6 sm:mb-15">
         {/* Page heading */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
@@ -280,20 +350,21 @@ export default function StoreManagerProducts({
             </h1>
 
             <p className="mt-1 text-sm text-muted-foreground">
-              Manage your store inventory, pricing, and product availability.
+              Manage your inventory, pricing, and product availability.
             </p>
           </div>
 
-          <Link
-            href="/dashboard/manager/add-product"
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 sm:w-auto">
-            <Plus className="h-4 w-4" />
+          <Button
+            nativeButton={false}
+            className="w-full sm:w-auto"
+            render={<Link href="/dashboard/manager/add-product" />}>
+            <Plus className="mr-2 h-4 w-4" />
             Add Product
-          </Link>
+          </Button>
         </div>
 
-        {/* Overview cards */}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Statistics */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <OverviewCard
             title="Total Products"
             value={products.length}
@@ -303,8 +374,8 @@ export default function StoreManagerProducts({
           />
 
           <OverviewCard
-            title="Available"
-            value={availableProducts}
+            title="In Stock"
+            value={inStockProducts}
             icon={<ShoppingBag className="h-5 w-5" />}
             description="Products with stock"
             iconClass="bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400"
@@ -322,54 +393,92 @@ export default function StoreManagerProducts({
             title="On Discount"
             value={discountedProducts}
             icon={<Tags className="h-5 w-5" />}
-            description="Products with discounts"
+            description="Discounted products"
             iconClass="bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-400"
           />
         </div>
 
-        {/* Products section */}
-        <Card className="overflow-hidden border shadow-sm">
-          <CardHeader className="bg-muted/20">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        {/* Inventory */}
+        <Card className="overflow-hidden">
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <CardTitle className="text-lg">Product Inventory</CardTitle>
+                <CardTitle>Product Inventory</CardTitle>
+
                 <CardDescription className="mt-1">
-                  View and manage all products listed in your store.
+                  View, search, filter, and manage your products.
                 </CardDescription>
               </div>
 
-              <Badge variant="secondary" className="w-fit px-3 py-1">
-                {products.length}{" "}
-                {products.length === 1 ? "Product" : "Products"}
-              </Badge>
+              <Badge variant="secondary">{products.length} Products</Badge>
             </div>
           </CardHeader>
 
-          <CardContent className="space-y-5 p-4 sm:p-6">
-            {/* Search */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full sm:max-w-md">
+          <CardContent className="space-y-5">
+            {/* Filters */}
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
                 <Input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search by product name or category..."
-                  className="h-11 bg-background pl-9 pr-10"
+                  placeholder="Search products..."
+                  className="pl-9 pr-9"
                 />
 
-                {search.length > 0 && (
+                {search && (
                   <button
                     type="button"
                     onClick={() => setSearch("")}
                     aria-label="Clear search"
-                    title="Clear search"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                     <X className="h-4 w-4" />
                   </button>
                 )}
               </div>
 
+              <Select
+                value={categoryFilter}
+                onValueChange={(value) => setCategoryFilter(value ?? "all")}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Category" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+
+                  {categories.map((category) => (
+                    <SelectItem key={category} value={category}>
+                      {category}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={stockFilter}
+                onValueChange={(value) =>
+                  setStockFilter((value ?? "all") as StockFilter)
+                }>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Stock status" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  <SelectItem value="all">All Stock Status</SelectItem>
+
+                  <SelectItem value="in-stock">In Stock</SelectItem>
+
+                  <SelectItem value="low-stock">Low Stock</SelectItem>
+
+                  <SelectItem value="out-of-stock">Out of Stock</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Results count */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">
                 Showing{" "}
                 <span className="font-semibold text-foreground">
@@ -381,191 +490,113 @@ export default function StoreManagerProducts({
                 </span>{" "}
                 products
               </p>
+
+              {hasFilters && (
+                <Button variant="outline" size="sm" onClick={clearFilters}>
+                  <X className="mr-2 h-4 w-4" />
+                  Clear Filters
+                </Button>
+              )}
             </div>
 
             {/* Empty states */}
             {products.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed bg-muted/10 px-4 py-16 text-center">
-                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <div className="flex flex-col items-center rounded-xl border border-dashed px-4 py-16 text-center">
+                <div className="mb-4 rounded-full bg-primary/10 p-4 text-primary">
                   <Package className="h-8 w-8" />
                 </div>
 
                 <h3 className="text-lg font-semibold">No products yet</h3>
 
-                <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-                  Your product inventory is empty. Add your first product to
-                  start selling in GreenBasket.
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Add your first product to start selling.
                 </p>
 
-                <Link
-                  href="/dashboard/manager/add-product"
-                  className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90">
-                  <Plus className="h-4 w-4" />
-                  Add Your First Product
-                </Link>
+                <Button
+                  nativeButton={false}
+                  className="mt-5"
+                  render={<Link href="/dashboard/manager/add-product" />}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Product
+                </Button>
               </div>
             ) : filteredProducts.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed px-4 py-14 text-center">
-                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-                  <Search className="h-6 w-6 text-muted-foreground" />
-                </div>
+              <div className="flex flex-col items-center rounded-xl border border-dashed px-4 py-14 text-center">
+                <Search className="mb-3 h-8 w-8 text-muted-foreground" />
 
                 <h3 className="font-semibold">No matching products</h3>
 
                 <p className="mt-1 text-sm text-muted-foreground">
-                  No products found for &quot;{search}&quot;.
+                  Try changing your search or filters.
                 </p>
 
                 <Button
                   variant="outline"
-                  size="sm"
                   className="mt-4"
-                  onClick={() => setSearch("")}>
-                  <X className="mr-2 h-4 w-4" />
-                  Clear Search
+                  onClick={clearFilters}>
+                  Clear Filters
                 </Button>
               </div>
             ) : (
               <>
                 {/* Desktop table */}
-                <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full min-w-[1050px] border-separate border-spacing-x-3 border-spacing-y-2 text-sm">
-                    <thead>
-                      <tr className="text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        <th className="whitespace-nowrap rounded-lg bg-muted/50 px-4 py-4">
-                          Product
-                        </th>
-                        <th className="whitespace-nowrap rounded-lg bg-muted/50 px-4 py-4">
-                          Category
-                        </th>
-                        <th className="whitespace-nowrap rounded-lg bg-muted/50 px-4 py-4">
-                          Original Price
-                        </th>
-                        <th className="whitespace-nowrap rounded-lg bg-muted/50 px-4 py-4">
-                          Final Price (Discount) / Stock
-                        </th>
-                        <th className="whitespace-nowrap rounded-lg bg-muted/50 px-4 py-4">
-                          Status
-                        </th>
-                        <th className="whitespace-nowrap rounded-lg bg-muted/50 px-4 py-4 text-right">
-                          Actions
-                        </th>
+                <div className="hidden overflow-x-auto rounded-xl border lg:block">
+                  <table className="w-full min-w-[850px] text-sm">
+                    <thead className="bg-muted/50">
+                      <tr className="text-left text-muted-foreground">
+                        <th className="px-4 py-3">Product</th>
+                        <th className="px-4 py-3">Category</th>
+                        <th className="px-4 py-3">Price</th>
+                        <th className="px-4 py-3">Stock</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
 
-                    <tbody>
-                      {filteredProducts.map((product) => (
+                    <tbody className="divide-y">
+                      {paginatedProducts.map((product) => (
                         <tr
                           key={product._id}
-                          className="transition-colors hover:bg-muted/20">
-                          {/* Product */}
-                          <td className="min-w-[150px] rounded-lg px-4 py-4 align-middle">
+                          className="transition-colors hover:bg-muted/30">
+                          <td className="px-4 py-4">
                             <div className="flex items-center gap-3">
                               <ProductImage
                                 src={product.imageUrl}
                                 alt={product.name}
                               />
 
-                              <div className="min-w-0">
-                                <p className="truncate font-semibold">
-                                  {product.name}
-                                </p>
-                                <p className="mt-1 text-xs text-muted-foreground">
+                              <div>
+                                <p className="font-semibold">{product.name}</p>
+
+                                <p className="text-xs text-muted-foreground">
                                   Per {product.unit}
                                 </p>
                               </div>
                             </div>
                           </td>
 
-                          {/* Category */}
-                          <td className="whitespace-nowrap rounded-lg px-4 py-4 align-middle">
-                            <Badge variant="outline" className="font-normal">
-                              {product.category}
-                            </Badge>
+                          <td className="px-4 py-4">
+                            <Badge variant="outline">{product.category}</Badge>
                           </td>
 
-                          {/* Original price */}
-                          <td className="whitespace-nowrap rounded-lg px-4 py-4 align-middle">
-                            <div>
-                              <p className="font-semibold text-muted-foreground line-through">
-                                ৳{product.price.toFixed(2)}
-                              </p>
-                              <p className="mt-1 text-xs text-muted-foreground">
-                                Per {product.unit}
-                              </p>
-                            </div>
+                          <td className="px-4 py-4">
+                            <ProductPrice product={product} />
                           </td>
 
-                          {/* Final price, discount and stock */}
-                          <td className="min-w-[230px] rounded-lg px-4 py-4 align-middle">
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-2">
-                                <span className="font-bold text-green-700 dark:text-green-400">
-                                  ৳
-                                  {getFinalPrice(
-                                    product.price,
-                                    product.discount,
-                                  ).toFixed(2)} 
-                                </span>
-                                <span className="text-xs text-muted-foreground">
-                                  / {product.unit}
-                                </span>
-                              </div>
-
-                              <div className="flex flex-wrap items-center gap-2">
-                                {product.discount > 0 ? (
-                                  <Badge className="bg-orange-100 text-orange-700 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-400">
-                                    -৳{product.discount.toFixed(2)}
-                                  </Badge>
-                                ) : (
-                                  <span className="text-xs text-muted-foreground">
-                                    No discount
-                                  </span>
-                                )}
-
-                                <span className="text-xs text-muted-foreground">
-                                  Stock:{" "}
-                                  <span className="font-semibold text-foreground">
-                                    {product.stock}
-                                  </span>
-                                </span>
-                              </div>
-                            </div>
+                          <td className="px-4 py-4 font-medium">
+                            {product.stock}
                           </td>
 
-                          {/* Status */}
-                          <td className="whitespace-nowrap rounded-lg px-4 py-4 align-middle">
+                          <td className="px-4 py-4">
                             <StockBadge stock={product.stock} />
                           </td>
 
-                          {/* Actions */}
-                          <td className="rounded-lg px-2 py-4 text-right align-middle">
-                            <div className="flex justify-end gap-1">
-                              <Link
-                                href={`/shop/${product._id}`}
-                                title="View product"
-                                aria-label="View product"
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                                <Eye className="h-4 w-4" />
-                              </Link>
-
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                title="Edit product"
-                                onClick={() => openEditDialog(product)}>
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                title="Delete product"
-                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                onClick={() => setDeletingProduct(product)}>
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
+                          <td className="px-4 py-4">
+                            <ProductActions
+                              product={product}
+                              onEdit={openEditDialog}
+                              onDelete={setDeletingProduct}
+                            />
                           </td>
                         </tr>
                       ))}
@@ -573,13 +604,13 @@ export default function StoreManagerProducts({
                   </table>
                 </div>
 
-                {/* Mobile cards */}
-                <div className="grid gap-4 md:hidden">
-                  {filteredProducts.map((product) => (
+                {/* Mobile and tablet cards */}
+                <div className="grid gap-4 sm:grid-cols-2 lg:hidden">
+                  {paginatedProducts.map((product) => (
                     <div
                       key={product._id}
-                      className="overflow-hidden rounded-xl border bg-card shadow-sm">
-                      <div className="flex gap-3 p-4">
+                      className="space-y-4 rounded-xl border bg-card p-4">
+                      <div className="flex gap-3">
                         <ProductImage
                           src={product.imageUrl}
                           alt={product.name}
@@ -587,93 +618,66 @@ export default function StoreManagerProducts({
                         />
 
                         <div className="min-w-0 flex-1">
-                          <h3 className="truncate font-semibold">
-                            {product.name}
-                          </h3>
+                          <h3 className="font-semibold">{product.name}</h3>
 
-                          <div className="mt-2 flex flex-wrap items-center gap-2">
-                            <Badge variant="outline" className="text-xs">
-                              {product.category}
-                            </Badge>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <Badge variant="outline">{product.category}</Badge>
+
                             <StockBadge stock={product.stock} />
                           </div>
-
-                          <p className="mt-2 text-xs text-muted-foreground">
-                            Stock: {product.stock} {product.unit}
-                          </p>
                         </div>
                       </div>
 
-                      <div className="space-y-3 bg-muted/10 p-4">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs text-muted-foreground">
-                            Original Price
-                          </span>
-                          <span className="text-sm font-semibold text-muted-foreground line-through">
-                            ৳{product.price.toFixed(2)}
-                          </span>
-                        </div>
+                      <div className="flex items-center justify-between rounded-lg bg-muted/30 p-3">
+                        <ProductPrice product={product} />
 
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs text-muted-foreground">
-                            Discount
-                          </span>
-                          <span className="text-sm font-semibold text-orange-600">
-                            -৳{product.discount.toFixed(2)}
-                          </span>
-                        </div>
+                        <div className="text-right">
+                          <p className="text-xs text-muted-foreground">Stock</p>
 
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold">
-                            Final Price
-                          </span>
-                          <span className="text-base font-extrabold text-green-700 dark:text-green-400">
-                            ৳
-                            {getFinalPrice(
-                              product.price,
-                              product.discount,
-                            ).toFixed(2)}
-                            <span className="ml-1 text-xs font-normal">
-                              / {product.unit}
-                            </span>
-                          </span>
+                          <p className="font-semibold">{product.stock}</p>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between px-3 py-2">
-                        <span className="text-xs text-muted-foreground">
-                          Product actions
-                        </span>
-
-                        <div className="flex gap-1">
-                          <Link
-                            href={`/shop/${product._id}`}
-                            title="View product"
-                            aria-label="View product"
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                            <Eye className="h-4 w-4" />
-                          </Link>
-
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            title="Edit product"
-                            onClick={() => openEditDialog(product)}>
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            title="Delete product"
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => setDeletingProduct(product)}>
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
+                      <ProductActions
+                        product={product}
+                        onEdit={openEditDialog}
+                        onDelete={setDeletingProduct}
+                      />
                     </div>
                   ))}
+                </div>
+
+                {/* Pagination */}
+                <div className="flex flex-col items-center justify-between gap-3 border-t pt-4 sm:flex-row">
+                  <p className="text-sm text-muted-foreground">
+                    Showing {(page - 1) * ITEMS_PER_PAGE + 1}–
+                    {Math.min(page * ITEMS_PER_PAGE, filteredProducts.length)}{" "}
+                    of {filteredProducts.length}
+                  </p>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page <= 1}
+                      onClick={() => setCurrentPage(page - 1)}>
+                      <ChevronLeft className="h-4 w-4" />
+                      Previous
+                    </Button>
+
+                    <span className="px-2 text-sm">
+                      {page} / {totalPages}
+                    </span>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page >= totalPages}
+                      onClick={() => setCurrentPage(page + 1)}>
+                      Next
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               </>
             )}
@@ -681,7 +685,7 @@ export default function StoreManagerProducts({
         </Card>
       </div>
 
-      {/* Edit product dialog */}
+      {/* Edit dialog */}
       <Dialog
         open={!!editingProduct}
         onOpenChange={(open) => {
@@ -690,26 +694,28 @@ export default function StoreManagerProducts({
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Edit Product</DialogTitle>
+
             <DialogDescription>
-              Update your product details, pricing, and stock information.
+              Update product details, pricing, and inventory.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleUpdate} className="space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="product-name">Product name *</Label>
+              <Label htmlFor="product-name">Product Name *</Label>
+
               <Input
                 id="product-name"
                 name="name"
                 value={formData.name}
                 onChange={handleFormChange}
-                placeholder="Enter product name"
                 required
               />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="product-image">Image URL</Label>
+
               <Input
                 id="product-image"
                 name="imageUrl"
@@ -723,6 +729,7 @@ export default function StoreManagerProducts({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label>Category *</Label>
+
                 <Select
                   value={formData.category}
                   onValueChange={(value) =>
@@ -747,6 +754,7 @@ export default function StoreManagerProducts({
 
               <div className="space-y-2">
                 <Label>Unit *</Label>
+
                 <Select
                   value={formData.unit}
                   onValueChange={(value) =>
@@ -772,12 +780,12 @@ export default function StoreManagerProducts({
 
             <div className="space-y-2">
               <Label htmlFor="product-description">Description</Label>
+
               <Textarea
                 id="product-description"
                 name="description"
                 value={formData.description}
                 onChange={handleFormChange}
-                placeholder="Enter product description"
                 rows={3}
               />
             </div>
@@ -785,6 +793,7 @@ export default function StoreManagerProducts({
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-2">
                 <Label htmlFor="product-price">Price (৳) *</Label>
+
                 <Input
                   id="product-price"
                   name="price"
@@ -798,7 +807,8 @@ export default function StoreManagerProducts({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="product-discount">Discount Amount (৳)</Label>
+                <Label htmlFor="product-discount">Discount (৳)</Label>
+
                 <Input
                   id="product-discount"
                   name="discount"
@@ -813,6 +823,7 @@ export default function StoreManagerProducts({
 
               <div className="space-y-2">
                 <Label htmlFor="product-stock">Stock *</Label>
+
                 <Input
                   id="product-stock"
                   name="stock"
@@ -828,20 +839,9 @@ export default function StoreManagerProducts({
 
             {/* Live price preview */}
             <div className="space-y-3 rounded-xl border p-4">
-              <div>
-                <p className="font-semibold">Price Summary</p>
-                <p className="text-xs text-muted-foreground">
-                  Automatically calculated from your price and discount.
-                </p>
-              </div>
+              <p className="font-semibold">Price Summary</p>
 
-              <PricingDisplay
-                product={{
-                  price: formData.price,
-                  discount: formData.discount,
-                  unit: formData.unit,
-                }}
-              />
+              <ProductPrice product={formData} />
             </div>
 
             <DialogFooter>
@@ -855,7 +855,8 @@ export default function StoreManagerProducts({
 
               <Button type="submit" disabled={updating}>
                 {updating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save Changes
+
+                {updating ? "Saving..." : "Save Changes"}
               </Button>
             </DialogFooter>
           </form>
@@ -866,11 +867,14 @@ export default function StoreManagerProducts({
       <AlertDialog
         open={!!deletingProduct}
         onOpenChange={(open) => {
-          if (!open && !deleting) setDeletingProduct(null);
+          if (!open && !deleting) {
+            setDeletingProduct(null);
+          }
         }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Product?</AlertDialogTitle>
+
             <AlertDialogDescription>
               Are you sure you want to delete{" "}
               <strong>{deletingProduct?.name}</strong>? This action cannot be
@@ -883,13 +887,14 @@ export default function StoreManagerProducts({
 
             <AlertDialogAction
               disabled={deleting}
+              className="bg-destructive text-white hover:bg-destructive/90"
               onClick={(event) => {
                 event.preventDefault();
                 void handleDelete();
-              }}
-              className="bg-destructive text-white hover:bg-destructive/90">
+              }}>
               {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Delete
+
+              {deleting ? "Deleting..." : "Delete Product"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -898,6 +903,7 @@ export default function StoreManagerProducts({
   );
 }
 
+// Statistics card
 function OverviewCard({
   title,
   value,
@@ -913,15 +919,17 @@ function OverviewCard({
 }) {
   return (
     <Card className="shadow-sm transition-shadow hover:shadow-md">
-      <CardContent className="flex items-center justify-between p-4">
+      <CardContent className="flex items-center justify-between gap-3 p-5">
         <div className="space-y-1">
-          <p className="text-sm font-medium text-muted-foreground">{title}</p>
-          <p className="text-2xl font-bold tracking-tight">{value}</p>
+          <p className="text-sm text-muted-foreground">{title}</p>
+
+          <p className="text-3xl font-bold tracking-tight">{value}</p>
+
           <p className="text-xs text-muted-foreground">{description}</p>
         </div>
 
         <div
-          className={`flex h-11 w-11 items-center justify-center rounded-xl ${iconClass}`}>
+          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>
           {icon}
         </div>
       </CardContent>
@@ -929,72 +937,104 @@ function OverviewCard({
   );
 }
 
-function PricingDisplay({
+// Price display
+function ProductPrice({
   product,
 }: {
   product: Pick<Product, "price" | "discount" | "unit">;
 }) {
+  const discount = product.discount || 0;
+
   return (
-    <div className="grid grid-cols-2 overflow-hidden rounded-lg border bg-background">
-      <div className="flex flex-col justify-center gap-2 p-3">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Original Price
-          </p>
-          <p className="mt-1 text-sm font-semibold text-muted-foreground line-through">
-            ৳{product.price.toFixed(2)}
-          </p>
-        </div>
+    <div className="space-y-1">
+      {discount > 0 && (
+        <p className="text-xs text-muted-foreground line-through">
+          ৳{product.price.toFixed(2)}
+        </p>
+      )}
 
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-600">
-            Discount
-          </p>
-          <p className="mt-1 text-sm font-bold text-orange-600">
-            -৳{product.discount.toFixed(2)}
-          </p>
-        </div>
-      </div>
+      <p className="font-bold text-green-700 dark:text-green-400">
+        ৳{getFinalPrice(product.price, discount).toFixed(2)}
+        <span className="ml-1 text-xs font-normal text-muted-foreground">
+          / {product.unit}
+        </span>
+      </p>
 
-      <div className="flex flex-col justify-center border-l bg-green-50/70 p-3 dark:bg-green-950/20">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-green-700 dark:text-green-400">
-          Final Price
-        </p>
-        <p className="mt-1 text-lg font-extrabold text-green-700 dark:text-green-400">
-          ৳{getFinalPrice(product.price, product.discount).toFixed(2)}
-        </p>
-        <p className="mt-1 text-[10px] text-green-700/70 dark:text-green-400/70">
-          Per {product.unit}
-        </p>
-      </div>
+      {discount > 0 && (
+        <Badge className="bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-400">
+          -৳{discount.toFixed(2)}
+        </Badge>
+      )}
     </div>
   );
 }
 
+// Product actions
+function ProductActions({
+  product,
+  onEdit,
+  onDelete,
+}: {
+  product: Product;
+  onEdit: (product: Product) => void;
+  onDelete: (product: Product) => void;
+}) {
+  return (
+    <div className="flex items-center justify-end gap-1">
+      <Button
+        nativeButton={false}
+        size="icon"
+        variant="ghost"
+        title="View product"
+        aria-label="View product"
+        render={<Link href={`/shop/${product._id}`} />}>
+        <Eye className="h-4 w-4" />
+      </Button>
+
+      <Button
+        size="icon"
+        variant="ghost"
+        title="Edit product"
+        aria-label="Edit product"
+        onClick={() => onEdit(product)}>
+        <Pencil className="h-4 w-4" />
+      </Button>
+
+      <Button
+        size="icon"
+        variant="ghost"
+        title="Delete product"
+        aria-label="Delete product"
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+        onClick={() => onDelete(product)}>
+        <Trash2 className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+}
+
+// Stock status
 function StockBadge({ stock }: { stock: number }) {
   if (stock <= 0) {
-    return <Badge variant="destructive">Out of stock</Badge>;
+    return <Badge variant="destructive">Out of Stock</Badge>;
   }
 
   if (stock <= 10) {
     return (
-      <Badge
-        variant="secondary"
-        className="border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-400">
-        Low stock
+      <Badge className="bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-400">
+        Low Stock
       </Badge>
     );
   }
 
   return (
-    <Badge
-      variant="secondary"
-      className="border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-400">
-      In stock
+    <Badge className="bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400">
+      In Stock
     </Badge>
   );
 }
 
+// Product image
 function ProductImage({
   src,
   alt,
@@ -1005,7 +1045,12 @@ function ProductImage({
   size?: "small" | "large";
 }) {
   const [imageError, setImageError] = useState(false);
-  const dimensions = size === "large" ? 88 : 52;
+
+  const dimensions = size === "large" ? 80 : 52;
+
+  useEffect(() => {
+    setImageError(false);
+  }, [src]);
 
   return (
     <div
@@ -1024,7 +1069,7 @@ function ProductImage({
           onError={() => setImageError(true)}
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center">
+        <div className="flex h-full items-center justify-center">
           <Package className="h-6 w-6 text-muted-foreground" />
         </div>
       )}

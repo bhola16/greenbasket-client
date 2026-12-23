@@ -16,6 +16,7 @@ const suggestions = [
   "Suggest groceries under ৳500.",
 ];
 
+// Gemini Icon
 function GeminiIcon({ size = 24 }: { size?: number }) {
   return (
     <Image
@@ -28,6 +29,7 @@ function GeminiIcon({ size = 24 }: { size?: number }) {
   );
 }
 
+// Format AI response
 const formatAIResponse = (content: string) => {
   return content
     .replace(/\*\*(.*?)\*\*/g, "$1")
@@ -41,6 +43,7 @@ const formatAIResponse = (content: string) => {
     .trim();
 };
 
+// Render AI response with product links
 function AIMessageContent({ content }: { content: string }) {
   const { addItem } = useCart();
   const [addingId, setAddingId] = useState<string | null>(null);
@@ -48,6 +51,7 @@ function AIMessageContent({ content }: { content: string }) {
   const productPattern = /([^\n•]+?)\s*\[PRODUCT:([a-f\d]{24})\]/gi;
 
   const parts: { text: string; id?: string }[] = [];
+
   let lastIndex = 0;
   let match;
 
@@ -79,6 +83,8 @@ function AIMessageContent({ content }: { content: string }) {
 
     try {
       await addItem(id, 1);
+    } catch {
+      toast.error("Failed to add product to cart.");
     } finally {
       setAddingId(null);
     }
@@ -89,16 +95,12 @@ function AIMessageContent({ content }: { content: string }) {
       {parts.map((part, index) =>
         part.id ? (
           <span key={index}>
-            {"   "}
-
+            {" "}
             <Link
               href={`/shop/${part.id}`}
               className="font-medium text-green-700 underline underline-offset-2 hover:text-green-900">
               {part.text}
-            </Link>
-
-            {"  "}
-
+            </Link>{" "}
             <button
               type="button"
               disabled={addingId !== null}
@@ -122,7 +124,7 @@ function AIMessageContent({ content }: { content: string }) {
   );
 }
 
-// User-specific AI Assistant
+// Customer AI Assistant Chat
 function AIAssistantChat({ userId }: { userId: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -136,33 +138,40 @@ function AIAssistantChat({ userId }: { userId: string }) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
 
-  // Separate storage key for each user
   const storageKey = `greenbasket-ai-chat-${userId}`;
 
-  // Load user's chat history
+  // Load current customer's chat history
   useEffect(() => {
-    const saved = sessionStorage.getItem(storageKey);
+    try {
+      const saved = sessionStorage.getItem(storageKey);
 
-    if (saved) {
-      try {
+      if (saved) {
         const parsed = JSON.parse(saved);
 
         setMessages(Array.isArray(parsed) ? parsed : []);
-      } catch {
+      } else {
         setMessages([]);
-        sessionStorage.removeItem(storageKey);
       }
-    } else {
+    } catch {
       setMessages([]);
+      sessionStorage.removeItem(storageKey);
+    } finally {
+      setIsLoaded(true);
     }
-
-    setIsLoaded(true);
   }, [storageKey]);
 
-  // Save user's chat history
+  // Save current customer's chat history
   useEffect(() => {
-    if (isLoaded) {
-      sessionStorage.setItem(storageKey, JSON.stringify(messages));
+    if (!isLoaded) return;
+
+    try {
+      if (messages.length === 0) {
+        sessionStorage.removeItem(storageKey);
+      } else {
+        sessionStorage.setItem(storageKey, JSON.stringify(messages));
+      }
+    } catch {
+      // Continue without browser storage
     }
   }, [messages, isLoaded, storageKey]);
 
@@ -195,11 +204,28 @@ function AIAssistantChat({ userId }: { userId: string }) {
     };
   }, [isOpen]);
 
+  // Close popup with Escape key
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener("keydown", handleEscape);
+    }
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isOpen]);
+
   // Send message
   const handleSend = async (text?: string) => {
     const userMessage = (text ?? message).trim();
 
-    if (!userMessage || loading) return;
+    if (!userMessage || loading || !isLoaded) return;
 
     const previousMessages = messages;
 
@@ -257,18 +283,21 @@ function AIAssistantChat({ userId }: { userId: string }) {
     }
   };
 
+  // Submit message
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    handleSend();
+    void handleSend();
   };
 
-  // Clear only current user's conversation
+  // Clear current customer's conversation
   const handleClear = () => {
     if (loading) return;
 
     setMessages([]);
     setMessage("");
     sessionStorage.removeItem(storageKey);
+
+    toast.success("Conversation cleared.");
   };
 
   return (
@@ -291,16 +320,18 @@ function AIAssistantChat({ userId }: { userId: string }) {
       {isOpen && (
         <div
           ref={popupRef}
-          className="fixed bottom-5 right-5 z-[999] flex h-[min(650px,85vh)] w-[min(600px,calc(100vw-40px))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl">
+          className="fixed bottom-4 right-4 z-[999] flex h-[min(650px,85vh)] w-[min(520px,calc(100vw-32px))]  sm:w-[min(480px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl lg:bottom-5 lg:right-5">
           {/* Header */}
-          <div className="flex items-center justify-between bg-green-600 px-5 py-4 text-white">
+          <div className="flex items-center justify-between bg-gradient-to-r from-green-600 to-emerald-700 px-5 py-4 text-white">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white">
-                <GeminiIcon size={28} />
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white shadow-md">
+                <GeminiIcon size={30} />
               </div>
 
               <div>
-                <h2 className="font-bold">GreenBasket AI</h2>
+                <h2 className="text-lg font-bold tracking-tight">
+                  GreenBasket AI
+                </h2>
 
                 <p className="text-xs text-green-100">
                   Your grocery shopping assistant
@@ -314,15 +345,17 @@ function AIAssistantChat({ userId }: { userId: string }) {
                 onClick={handleClear}
                 disabled={loading || messages.length === 0}
                 title="Clear conversation"
-                className="rounded-lg p-2 transition hover:bg-white/20 disabled:opacity-40">
+                aria-label="Clear conversation"
+                className="rounded-xl p-2 transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">
                 <Trash2 className="h-4 w-4" />
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="rounded-lg p-2 transition hover:bg-white/20"
-                aria-label="Close assistant">
+                title="Close assistant"
+                aria-label="Close assistant"
+                className="rounded-xl p-2 transition hover:bg-white/20">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -330,6 +363,7 @@ function AIAssistantChat({ userId }: { userId: string }) {
 
           {/* Messages */}
           <div className="flex-1 space-y-4 overflow-y-auto bg-gray-50 p-4">
+            {/* Welcome Screen */}
             {messages.length === 0 && (
               <div className="py-6 text-center">
                 <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-sm">
@@ -351,7 +385,7 @@ function AIAssistantChat({ userId }: { userId: string }) {
                       key={suggestion}
                       type="button"
                       onClick={() => handleSend(suggestion)}
-                      disabled={loading}
+                      disabled={loading || !isLoaded}
                       className="block w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-left text-sm text-gray-700 transition hover:border-green-400 hover:bg-green-50 disabled:opacity-50">
                       {suggestion}
                     </button>
@@ -360,6 +394,7 @@ function AIAssistantChat({ userId }: { userId: string }) {
               </div>
             )}
 
+            {/* Chat Messages */}
             {messages.map((item, index) => (
               <div
                 key={index}
@@ -389,7 +424,7 @@ function AIAssistantChat({ userId }: { userId: string }) {
                   )}
                 </div>
 
-                {/* User Avatar */}
+                {/* Customer Avatar */}
                 {item.role === "user" && (
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-200">
                     {session?.user?.image ? (
@@ -428,27 +463,30 @@ function AIAssistantChat({ userId }: { userId: string }) {
           {/* Input */}
           <form
             onSubmit={handleSubmit}
-            className="flex items-center gap-2 border-t bg-white p-3">
-            <input
-              type="text"
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              placeholder="Ask about groceries..."
-              maxLength={2000}
-              className="min-w-0 flex-1 rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100"
-            />
+            className="p-4">
+            <div className="flex items-center gap-2 rounded-2xl border border-gray-200 bg-gray-50 p-2 transition focus-within:border-green-500 focus-within:ring-2 focus-within:ring-green-200">
+              <input
+                type="text"
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                placeholder="Ask GreenBasket AI..."
+                maxLength={2000}
+                disabled={loading || !isLoaded}
+                className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-gray-800 outline-none placeholder:text-gray-400 disabled:opacity-60"
+              />
 
-            <button
-              type="submit"
-              disabled={!message.trim() || loading}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-600 text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
-              aria-label="Send message">
-              {loading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <Send className="h-5 w-5" />
-              )}
-            </button>
+              <button
+                type="submit"
+                disabled={!message.trim() || loading || !isLoaded}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-600 text-white shadow-sm transition hover:bg-green-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label="Send message">
+                {loading ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <Send className="h-5 w-5" />
+                )}
+              </button>
+            </div>
           </form>
 
           {/* Footer */}
@@ -462,11 +500,21 @@ function AIAssistantChat({ userId }: { userId: string }) {
   );
 }
 
-// Main wrapper: remount when account changes
+// Main Wrapper: Customer Only
 export default function AIAssistant() {
-  const { data: session } = useSession();
+  const { data: session, isPending } = useSession();
 
-  const userId = session?.user?.id ?? "guest";
+  // Hide while checking authentication
+  if (isPending) return null;
 
-  return <AIAssistantChat key={userId} userId={userId} />;
+  // Hide for unauthenticated users
+  if (!session?.user?.id) return null;
+
+  // Hide for managers and admins
+  if (session.user.role !== "customer") return null;
+
+  // Hide for inactive customers
+  if (session.user.status !== "active") return null;
+
+  return <AIAssistantChat key={session.user.id} userId={session.user.id} />;
 }

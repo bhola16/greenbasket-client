@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import Loading from "./loading";
 
 type UserRole = "user" | "customer" | "manager" | "admin";
 
@@ -91,16 +92,12 @@ export default function ProfilePage() {
     }
   };
 
-  if (isPending || !user || initializedUserId !== user.id) {
-    return (
-      <div className="flex min-h-[70vh] items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-green-600" />
-      </div>
-    );
-  }
+ if (isPending || !user || initializedUserId !== user.id) {
+   return <Loading />;
+ }
 
   return (
-    <main className="min-h-screen bg-muted/30 px-4 py-10 sm:px-6">
+    <main className="min-h-screen bg-muted/30 px-4 sm:mb-15 py-10 sm:px-6">
       <div className="mx-auto max-w-5xl">
         <div className="mb-8">
           <Link
@@ -121,17 +118,17 @@ export default function ProfilePage() {
           {/* Profile Summary */}
           <section className="h-fit rounded-2xl border bg-background p-6 shadow-sm">
             <div className="flex flex-col items-center text-center">
-              <div className="relative mb-4 size-28 overflow-hidden rounded-full border-4 border-green-100 bg-green-50">
+              <div className="relative mb-4 size-32 overflow-hidden rounded-full border-4 border-green-500 bg-green-50">
                 {imageUrl ? (
                   <Image
                     src={imageUrl}
                     alt="Profile"
                     fill
-                    sizes="112px"
+                    sizes="124px"
                     className="object-cover"
                   />
                 ) : (
-                  <UserRound className="size-full p-6 text-green-600" />
+                  <UserRound className="size-full p-8 text-green-600" />
                 )}
               </div>
 

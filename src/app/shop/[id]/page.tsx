@@ -65,11 +65,12 @@ export default function ProductDetailsPage() {
           setProduct(data);
           setQuantity(1);
         }
-      } catch {
-        console.error("Product fetch error:", error);
+      } catch (err) {
+        console.error("Product fetch error:", err);
 
         if (active) {
-          setError("Failed to load Product");
+          setError("Failed to load product.");
+          toast.error("Failed to load product details.");
         }
       } finally {
         if (active) {
@@ -93,7 +94,6 @@ export default function ProductDetailsPage() {
     );
   };
 
-  // Add product to cart
   const handleAddToCart = async () => {
     if (!product || !session?.user) return;
 
@@ -106,12 +106,14 @@ export default function ProductDetailsPage() {
       setAdding(true);
 
       await addItem(product._id, quantity);
+    } catch (err) {
+      console.error("Add to cart error:", err);
+      toast.error("Failed to add product to cart.");
     } finally {
       setAdding(false);
     }
   };
 
-  // Loading skeleton
   // Loading skeleton
   if (isPending || !session?.user || loading) {
     return (
@@ -166,8 +168,25 @@ export default function ProductDetailsPage() {
     );
   }
 
-  // Show custom not-found.tsx
-  if (error || !product) {
+  if (error) {
+    return (
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-center gap-4 px-4 py-20">
+        <XCircle className="h-12 w-12 text-red-500" />
+
+        <h2 className="text-xl font-semibold">Failed to load product</h2>
+
+        <p className="text-muted-foreground">Please try again later.</p>
+
+        <Button onClick={() => window.location.reload()}>Try Again</Button>
+
+        <Link href="/shop" className="text-sm text-primary">
+          Back to Shop
+        </Link>
+      </div>
+    );
+  }
+
+  if (!product) {
     notFound();
   }
 
@@ -182,7 +201,7 @@ export default function ProductDetailsPage() {
   const isAvailable = product.status === "available" && product.stock > 0;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="mx-auto sm:mb-15 max-w-6xl px-4 py-10">
       {/* Back to Shop */}
       <Link
         href="/shop"

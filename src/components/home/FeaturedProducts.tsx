@@ -24,30 +24,30 @@ export default function FeaturedProducts() {
   useEffect(() => {
     let cancelled = false;
 
-    const loadProducts = async () => {
-      try {
-        const data = await getAllProducts();
+   const loadProducts = async () => {
+     try {
+       const data = await getAllProducts();
 
-        if (!cancelled) {
-          setProducts(
-            data
-              .filter(
-                (product) =>
-                  product.status === "available" && product.stock > 0,
-              )
-              .slice(0, 6),
-          );
-        }
-      } catch {
-        if (!cancelled) {
-          toast.error("Failed to load featured products.");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    };
+       if (!cancelled) {
+         const randomProducts = data
+           .filter(
+             (product) => product.status === "available" && product.stock > 0,
+           )
+           .sort(() => Math.random() - 0.5)
+           .slice(0, 6);
+
+         setProducts(randomProducts);
+       }
+     } catch {
+       if (!cancelled) {
+         toast.error("Failed to load featured products.");
+       }
+     } finally {
+       if (!cancelled) {
+         setLoading(false);
+       }
+     }
+   };
 
     void loadProducts();
 

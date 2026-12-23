@@ -9,6 +9,7 @@ import {
   ReceiptText,
   RotateCw,
   ShoppingBag,
+  Truck,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
@@ -24,21 +25,39 @@ import { authClient } from "@/lib/auth-client";
 interface Order {
   _id: string;
   totalPrice: number;
-  orderStatus: "PENDING" | "CONFIRMED" | "CANCELLED";
+  orderStatus:
+    | "PENDING"
+    | "CONFIRMED"
+    | "PROCESSING"
+    | "READY_FOR_DELIVERY"
+    | "OUT_FOR_DELIVERY"
+    | "CANCELLED";
   paymentStatus: "UNPAID" | "PAID" | "FAILED";
   createdAt: string;
 }
 
-const statusStyle = {
-  PENDING: "bg-amber-100 text-amber-700 border-amber-200",
-  CONFIRMED: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  CANCELLED: "bg-red-100 text-red-700 border-red-200",
+const statusStyle: Record<Order["orderStatus"], string> = {
+  PENDING:
+    "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-400",
+  CONFIRMED:
+    "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-400",
+  PROCESSING:
+    "bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-950 dark:text-purple-400",
+  READY_FOR_DELIVERY:
+    "bg-cyan-100 text-cyan-700 border-cyan-200 dark:bg-cyan-950 dark:text-cyan-400",
+  OUT_FOR_DELIVERY:
+    "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-400",
+  CANCELLED:
+    "bg-red-100 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-400",
 };
 
-const paymentStyle = {
-  PAID: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  UNPAID: "bg-orange-100 text-orange-700 border-orange-200",
-  FAILED: "bg-red-100 text-red-700 border-red-200",
+const paymentStyle: Record<Order["paymentStatus"], string> = {
+  PAID:
+    "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-400",
+  UNPAID:
+    "bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-950 dark:text-orange-400",
+  FAILED:
+    "bg-red-100 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-400",
 };
 
 const money = (amount: number) => `৳${amount.toLocaleString("en-BD")}`;
@@ -50,22 +69,35 @@ const formatDate = (date: string) =>
     year: "numeric",
   });
 
+const formatStatus = (status: string) => status.replaceAll("_", " ");
+
 export default function CustomerOverviewPage() {
   const { data: session, isPending } = authClient.useSession();
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   async function fetchOrders() {
     setLoading(true);
+    setError("");
 
     try {
       const orderList: Order[] = await getCustomerOrders();
-      setOrders(orderList);
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to load orders",
+
+      setOrders(
+        [...orderList].sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() -
+            new Date(a.createdAt).getTime(),
+        ),
       );
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Failed to load orders.";
+
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -75,6 +107,7 @@ export default function CustomerOverviewPage() {
     if (isPending) return;
 
     if (!session?.user?.id) {
+      setOrders([]);
       setLoading(false);
       return;
     }
@@ -82,41 +115,47 @@ export default function CustomerOverviewPage() {
     void fetchOrders();
   }, [isPending, session?.user?.id]);
 
-
-  // Dynamic statistics
   const stats = [
     {
       label: "Total Orders",
       value: orders.length,
       icon: ShoppingBag,
-      color: "bg-blue-100 text-blue-600",
+      color: "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400",
     },
     {
       label: "Pending Orders",
       value: orders.filter((o) => o.orderStatus === "PENDING").length,
       icon: Clock,
-      color: "bg-amber-100 text-amber-600",
+      color:
+        "bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
     },
     {
-      label: "Completed Orders",
-      value: orders.filter((o) => o.orderStatus === "CONFIRMED").length,
-      icon: CheckCircle2,
-      color: "bg-emerald-100 text-emerald-600",
+      label: "Active Orders",
+      value: orders.filter((o) =>
+        [
+          "CONFIRMED",
+          "PROCESSING",
+          "READY_FOR_DELIVERY",
+          "OUT_FOR_DELIVERY",
+        ].includes(o.orderStatus),
+      ).length,
+      icon: Truck,
+      color:
+        "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
     },
     {
       label: "Cancelled Orders",
       value: orders.filter((o) => o.orderStatus === "CANCELLED").length,
       icon: XCircle,
-      color: "bg-red-100 text-red-600",
+      color: "bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400",
     },
   ];
 
-  // Latest 5 orders
   const recentOrders = orders.slice(0, 5);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-7 p-4 md:p-2">
-      {/* Page Header */}
+    <div className="mx-auto sm:mb-15 max-w-7xl space-y-7 p-4 md:p-2">
+      {/* Header */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-green-600 to-lime-500 p-5 text-white">
         <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10" />
         <div className="absolute -bottom-20 right-20 h-44 w-44 rounded-full bg-white/10" />
@@ -186,12 +225,12 @@ export default function CustomerOverviewPage() {
               <RotateCw size={16} className={loading ? "animate-spin" : ""} />
             </Button>
 
-            <Link
-              href="/dashboard/customer/orders"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700">
+            <Button
+              nativeButton={false}
+              render={<Link href="/dashboard/customer/orders" />}>
               View All Orders
               <ArrowRight size={16} />
-            </Link>
+            </Button>
           </div>
         </div>
 
@@ -204,10 +243,29 @@ export default function CustomerOverviewPage() {
           </div>
         )}
 
+        {/* Error */}
+        {!loading && error && (
+          <div className="flex flex-col items-center rounded-2xl border border-dashed py-10 text-center">
+            <XCircle size={36} className="text-destructive" />
+
+            <h3 className="mt-3 font-semibold">Failed to load orders</h3>
+
+            <p className="mt-1 text-sm text-muted-foreground">{error}</p>
+
+            <Button
+              variant="outline"
+              className="mt-4"
+              onClick={() => void fetchOrders()}>
+              <RotateCw size={16} />
+              Try Again
+            </Button>
+          </div>
+        )}
+
         {/* Empty State */}
-        {!loading && recentOrders.length === 0 && (
+        {!loading && !error && recentOrders.length === 0 && (
           <div className="flex flex-col items-center rounded-2xl border border-dashed py-12 text-center">
-            <div className="rounded-full bg-emerald-100 p-4 text-emerald-600">
+            <div className="rounded-full bg-emerald-100 p-4 text-emerald-600 dark:bg-emerald-950">
               <ShoppingBag size={36} />
             </div>
 
@@ -216,13 +274,21 @@ export default function CustomerOverviewPage() {
             <p className="mt-1 text-sm text-muted-foreground">
               Your recent orders will appear here.
             </p>
+
+            <Button
+              nativeButton={false}
+              className="mt-4"
+              render={<Link href="/shop" />}>
+              Start Shopping
+              <ArrowRight size={16} />
+            </Button>
           </div>
         )}
 
         {/* Recent Orders Table */}
-        {!loading && recentOrders.length > 0 && (
+        {!loading && !error && recentOrders.length > 0 && (
           <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[750px] text-left text-sm">
               <thead className="bg-muted/50">
                 <tr>
                   <th className="p-4 font-semibold">Order ID</th>
@@ -240,8 +306,8 @@ export default function CustomerOverviewPage() {
                     className="border-t transition-colors hover:bg-muted/30">
                     <td className="whitespace-nowrap p-4">
                       <div className="flex items-center gap-2 font-medium">
-                        <Package size={18} className="text-emerald-600" />#
-                        {order._id.slice(-8).toUpperCase()}
+                        <Package size={18} className="text-emerald-600" />
+                        #{order._id.slice(-8).toUpperCase()}
                       </div>
                     </td>
 
@@ -256,16 +322,20 @@ export default function CustomerOverviewPage() {
                     <td className="p-4">
                       <Badge
                         variant="outline"
-                        className={`rounded-full ${statusStyle[order.orderStatus]}`}>
-                        {order.orderStatus}
+                        className={`rounded-full ${statusStyle[order.orderStatus] ?? ""}`}>
+                        {formatStatus(order.orderStatus)}
                       </Badge>
                     </td>
 
                     <td className="p-4">
                       <Badge
                         variant="outline"
-                        className={`rounded-full ${paymentStyle[order.paymentStatus]}`}>
-                        <CreditCard size={12} />
+                        className={`rounded-full ${paymentStyle[order.paymentStatus] ?? ""}`}>
+                        {order.paymentStatus === "PAID" ? (
+                          <CheckCircle2 size={12} />
+                        ) : (
+                          <CreditCard size={12} />
+                        )}
 
                         {order.paymentStatus === "UNPAID"
                           ? "NOT PAID"

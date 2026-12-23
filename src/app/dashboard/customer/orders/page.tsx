@@ -67,6 +67,7 @@ export default function CustomerOrdersPage() {
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
+  const [error, setError] = useState("");
 
   const [paymentFilter, setPaymentFilter] =
     useState<PaymentFilter>("ALL");
@@ -75,23 +76,23 @@ export default function CustomerOrdersPage() {
   const [cancelling, setCancelling] = useState(false);
 
   // Fetch customer orders
-  async function fetchOrders() {
-    try {
-      setLoading(true);
+ async function fetchOrders() {
+   try {
+     setLoading(true);
+     setError("");
 
-      const orderList: Order[] = await getCustomerOrders();
+     const orderList: Order[] = await getCustomerOrders();
+     setOrders(orderList);
+   } catch (err) {
+     const message =
+       err instanceof Error ? err.message : "Failed to load orders.";
 
-      setOrders(orderList);
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to load orders",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
+     setError(message);
+     toast.error(message);
+   } finally {
+     setLoading(false);
+   }
+ }
 
   useEffect(() => {
     void fetchOrders();
@@ -211,7 +212,7 @@ export default function CustomerOrdersPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-7 p-4 md:p-2">
+    <div className="mx-auto max-w-7xl mb-18 space-y-7 p-4 md:p-2">
       {/* Page Header */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-green-600 to-lime-500 p-5 text-white">
         <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10" />
@@ -244,14 +245,11 @@ export default function CustomerOrdersPage() {
           <div
             key={stat.label}
             className="rounded-2xl border bg-card p-4 shadow-sm">
-            <div
-              className={`mb-3 w-fit rounded-xl p-3 ${stat.color}`}>
+            <div className={`mb-3 w-fit rounded-xl p-3 ${stat.color}`}>
               <stat.icon size={22} />
             </div>
 
-            <p className="text-sm text-muted-foreground">
-              {stat.label}
-            </p>
+            <p className="text-sm text-muted-foreground">{stat.label}</p>
 
             <p className="mt-1 text-3xl font-bold">
               {loading ? "—" : stat.value}
@@ -282,10 +280,7 @@ export default function CustomerOrdersPage() {
             className="h-11 rounded-xl"
             onClick={() => void fetchOrders()}
             disabled={loading}>
-            <RotateCw
-              size={16}
-              className={loading ? "animate-spin" : ""}
-            />
+            <RotateCw size={16} className={loading ? "animate-spin" : ""} />
             Refresh
           </Button>
         </div>
@@ -304,9 +299,7 @@ export default function CustomerOrdersPage() {
                     ? "bg-emerald-600 text-white shadow-sm"
                     : "bg-muted text-muted-foreground hover:bg-muted/70"
                 }`}>
-                {status === "ALL"
-                  ? "All Orders"
-                  : statusLabel[status]}
+                {status === "ALL" ? "All Orders" : statusLabel[status]}
               </button>
             ))}
           </div>
@@ -353,9 +346,7 @@ export default function CustomerOrdersPage() {
       {loading && (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="space-y-4 rounded-2xl border p-5">
+            <div key={i} className="space-y-4 rounded-2xl border p-5">
               <Skeleton className="h-6 w-48" />
               <Skeleton className="h-4 w-32" />
               <Skeleton className="h-20 w-full" />
@@ -365,16 +356,33 @@ export default function CustomerOrdersPage() {
         </div>
       )}
 
+      {!loading && error && (
+        <div className="flex flex-col items-center rounded-3xl border border-red-200 bg-card px-6 py-14 text-center dark:border-red-900">
+          <div className="rounded-full bg-red-100 p-4 text-red-600 dark:bg-red-950 dark:text-red-400">
+            <XCircle className="size-10" />
+          </div>
+
+          <h3 className="mt-5 text-xl font-semibold">
+            Couldn’t load your orders
+          </h3>
+
+          <p className="mt-2 max-w-sm text-sm text-muted-foreground">{error}</p>
+
+          <Button className="mt-5" onClick={() => void fetchOrders()}>
+            <RotateCw className="size-4" />
+            Try Again
+          </Button>
+        </div>
+      )}
+
       {/* Empty State */}
-      {!loading && filteredOrders.length === 0 && (
+      {!loading && !error && filteredOrders.length === 0 && (
         <div className="flex flex-col items-center rounded-3xl border border-dashed bg-card px-6 py-16 text-center">
           <div className="rounded-full bg-emerald-100 p-5 text-emerald-600">
             <ShoppingCart size={40} />
           </div>
 
-          <h3 className="mt-5 text-xl font-semibold">
-            No orders found
-          </h3>
+          <h3 className="mt-5 text-xl font-semibold">No orders found</h3>
 
           <p className="mt-2 max-w-sm text-sm text-muted-foreground">
             {search || filter !== "ALL" || paymentFilter !== "ALL"
@@ -382,9 +390,7 @@ export default function CustomerOrdersPage() {
               : "Your grocery orders will appear here after checkout."}
           </p>
 
-          {(search ||
-            filter !== "ALL" ||
-            paymentFilter !== "ALL") && (
+          {(search || filter !== "ALL" || paymentFilter !== "ALL") && (
             <Button
               variant="outline"
               className="mt-4"
@@ -401,12 +407,9 @@ export default function CustomerOrdersPage() {
 
       {/* Order Cards */}
       {!loading &&
+        !error &&
         filteredOrders.map((order) => (
-          <OrderCard
-            key={order._id}
-            order={order}
-            onCancel={setCancelId}
-          />
+          <OrderCard key={order._id} order={order} onCancel={setCancelId} />
         ))}
 
       {/* Cancel Confirmation */}
@@ -428,8 +431,8 @@ export default function CustomerOrdersPage() {
             </DialogTitle>
 
             <DialogDescription>
-              Are you sure you want to cancel this order?
-              This action cannot be undone.
+              Are you sure you want to cancel this order? This action cannot be
+              undone.
             </DialogDescription>
           </DialogHeader>
 

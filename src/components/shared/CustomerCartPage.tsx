@@ -13,6 +13,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function CustomerCartPage() {
   const { items, totalPrice, cartCount, loading, updateItem, removeItem } =
@@ -57,33 +58,88 @@ export default function CustomerCartPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-primary" />
+if (loading) {
+  return (
+    <div className="space-y-8">
+      {/* Page Header */}
+      <div className="space-y-2">
+        <Skeleton className="h-8 w-32" />
+        <Skeleton className="h-4 w-64" />
       </div>
-    );
-  }
 
-  if (items.length === 0) {
-    return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-        <ShoppingBag className="size-16 text-muted-foreground" />
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        {/* Cart Items */}
+        <section className="space-y-4">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div
+              key={index}
+              className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-center">
+              <Skeleton className="size-24 shrink-0 rounded-lg" />
 
-        <h1 className="mt-5 text-2xl font-bold">Your cart is empty</h1>
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-5 w-40" />
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-4 w-28" />
+              </div>
 
-        <p className="mt-2 text-muted-foreground">
-          Explore our fresh groceries and add your favorites.
+              <div className="space-y-3">
+                <Skeleton className="h-10 w-24" />
+                <Skeleton className="h-4 w-16" />
+              </div>
+            </div>
+          ))}
+        </section>
+
+        {/* Order Summary */}
+        <aside className="h-fit space-y-5 rounded-xl border bg-card p-5">
+          <Skeleton className="h-6 w-36" />
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="mx-auto h-4 w-32" />
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+if (items.length === 0) {
+  return (
+    <div className="flex min-h-[65vh] items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md rounded-3xl border border-green-100 bg-card p-8 text-center shadow-lg dark:border-border">
+        {/* Cart Icon */}
+        <div className="mx-auto flex size-28 items-center justify-center rounded-full bg-green-50 ring-8 ring-green-50/50 dark:bg-green-900/20 dark:ring-green-900/10">
+          <ShoppingBag className="size-14 text-green-600" />
+        </div>
+
+        {/* Heading */}
+        <h1 className="mt-8 text-3xl font-bold tracking-tight">
+          Your cart is empty
+        </h1>
+
+        {/* Description */}
+        <p className="mt-3 leading-relaxed text-muted-foreground">
+          Your cart is waiting for some fresh groceries. Explore our marketplace
+          and find your favorites!
         </p>
 
+        {/* Shopping Button */}
         <Link
           href="/shop"
-          className="mt-6 rounded-lg bg-primary px-6 py-3 font-medium text-primary-foreground hover:opacity-90">
-          Continue Shopping
+          className="mt-7 flex items-center justify-center gap-2 rounded-xl bg-green-600 px-6 py-3.5 font-semibold text-white shadow-md transition-all duration-300 hover:-translate-y-1 hover:bg-green-700 hover:shadow-lg">
+          <ShoppingBag className="size-5" />
+          Explore Products
+          <ArrowRight className="size-4" />
         </Link>
+
+        <p className="mt-5 text-xs text-muted-foreground">
+          Fresh groceries, delivered to your doorstep.
+        </p>
       </div>
-    );
-  }
+    </div>
+  );
+}
 
   return (
     <div className="space-y-8">
