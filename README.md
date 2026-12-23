@@ -12,7 +12,7 @@ The client application is built with **Next.js, React, TypeScript, Tailwind CSS,
 
 ## 🚀 Live Demo
 
-**Live Website:** [https://greenbasket-client-mu.vercel.app/](https://greenbasket-client-mu.vercel.app/)
+**Live Website:** [GreenBasket](https://greenbasket-client-mu.vercel.app/)
 
 ## 📂 GitHub Repositories
 
