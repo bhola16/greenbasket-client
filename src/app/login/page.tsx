@@ -130,7 +130,7 @@ function LoginForm() {
 
           <Link href="/" className="relative flex items-center gap-3">
             <Image
-              src="/images/greenbasket.png"
+              src="/images/hero/greenbasket.png"
               alt="GreenBasket"
               width={48}
               height={48}
