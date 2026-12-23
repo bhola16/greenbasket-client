@@ -9,6 +9,17 @@ export interface AdminOverview {
   pendingOrders: number;
   outForDeliveryOrders: number;
   totalRevenue: number;
+
+  orderStatusDistribution: {
+    status: string;
+    count: number;
+  }[];
+
+  monthlyAnalytics: {
+    month: string;
+    orders: number;
+    revenue: number;
+  }[];
 }
 
 export async function getAdminOverview(): Promise<AdminOverview> {
