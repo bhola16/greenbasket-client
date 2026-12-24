@@ -44,3 +44,27 @@ export const updateCustomerStatus = async (
 
   return result.data;
 };
+
+export async function reviewCustomerActivationRequest(
+  id: string,
+  action: "approve" | "reject",
+) {
+  const response = await apiFetch(
+    `/api/admin/customers/${id}/activation-request`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ action }),
+    },
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to review activation request.");
+  }
+
+  return data.customer;
+}

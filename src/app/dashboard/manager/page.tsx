@@ -6,7 +6,9 @@ import {
   ArrowRight,
   Banknote,
   CheckCheck,
+  CheckCircle2,
   Clock,
+  Clock3,
   Loader2,
   Package,
   PackageCheck,
@@ -18,26 +20,27 @@ import {
   Store,
 } from "lucide-react";
 
-import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
-  BarChart,
   Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
 } from "recharts";
 
 import { authClient } from "@/lib/auth-client";
 
 import {
+  getManagerActivationStatus,
   getManagerOverview,
   requestAccountActivation,
   type ManagerOverview,
@@ -54,21 +57,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-const INVENTORY_COLORS = [
-  "#16a34a",
-  "#eab308",
-  "#ef4444",
-  "#94a3b8",
-];
+const INVENTORY_COLORS = ["#16a34a", "#eab308", "#ef4444", "#94a3b8"];
 
-const ORDER_COLORS = [
-  "#f97316",
-  "#14b8a6",
-  "#6366f1",
-];
+const ORDER_COLORS = ["#f97316", "#14b8a6", "#6366f1"];
 
-const formatCurrency = (value: number) =>
-  `৳${value.toLocaleString("en-BD")}`;
+const formatCurrency = (value: number) => `৳${value.toLocaleString("en-BD")}`;
 
 // Loading skeleton
 function OverviewSkeleton() {
@@ -121,7 +114,9 @@ export default function ManagerOverviewPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-
+  const isInactive =
+    session?.user?.status === "inactive" ||
+    error.toLowerCase().includes("inactive");
   const [requesting, setRequesting] = useState(false);
   const [requested, setRequested] = useState(false);
 
@@ -179,6 +174,22 @@ export default function ManagerOverviewPage() {
     await loadOverview();
   };
 
+  useEffect(() => {
+    if (!userId || session?.user?.status !== "inactive") return;
+
+    const fetchStatus = async () => {
+      try {
+        const data = await getManagerActivationStatus();
+
+        setRequested(data.activationRequestStatus === "pending");
+      } catch (error) {
+        console.error("Activation status error:", error);
+      }
+    };
+
+    void fetchStatus();
+  }, [userId, session?.user?.status]);
+
   // Request account activation
   const handleActivationRequest = async () => {
     if (requesting || requested) return;
@@ -209,53 +220,71 @@ export default function ManagerOverviewPage() {
     return <OverviewSkeleton />;
   }
 
-  // Inactive account state
-  const isInactive = error.toLowerCase().includes("inactive");
-
   if (isInactive) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center p-4">
-        <Card className="w-full max-w-md text-center">
-          <CardHeader className="items-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-              <ShieldAlert className="h-8 w-8 text-destructive" />
-            </div>
+      <div className="flex min-h-[65vh] items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md rounded-3xl border bg-card p-8 text-center shadow-lg">
+          {requested ? (
+            <>
+              <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-green-50 ring-8 ring-green-50/50 dark:bg-green-950 dark:ring-green-950/50">
+                <CheckCircle2 className="size-12 text-green-600 dark:text-green-400" />
+              </div>
 
-            <CardTitle className="text-2xl text-destructive">
-              Account Inactive
-            </CardTitle>
+              <h1 className="mt-8 text-2xl font-bold tracking-tight">
+                Activation Request Submitted
+              </h1>
 
-            <CardDescription>
-              Your account has been deactivated. You cannot manage your store
-              until your account is reactivated by the admin.
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="flex flex-col items-center gap-3">
-            <Button
-              className="gap-2"
-              disabled={requesting || requested}
-              onClick={handleActivationRequest}>
-              {requesting ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Send className="size-4" />
-              )}
-
-              {requested
-                ? "Request Pending"
-                : requesting
-                  ? "Submitting..."
-                  : "Request Account Activation"}
-            </Button>
-
-            {requested && (
-              <p className="text-sm text-muted-foreground">
-                Your request is waiting for admin approval.
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                Your activation request has been successfully submitted. Please
+                wait for admin approval.
               </p>
-            )}
-          </CardContent>
-        </Card>
+
+              <div className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-400">
+                <Clock3 className="size-4" />
+                Pending Admin Approval
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-amber-50 ring-8 ring-amber-50/50 dark:bg-amber-950 dark:ring-amber-950/50">
+                <ShieldAlert className="size-12 text-amber-600 dark:text-amber-400" />
+              </div>
+
+              <h1 className="mt-8 text-2xl font-bold tracking-tight">
+                Account Inactive
+              </h1>
+
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                Your manager account is currently inactive. Please request
+                account activation to restore access to your store.
+              </p>
+
+              <Button
+                size="lg"
+                className="mt-6 w-full bg-green-600 hover:bg-green-700"
+                disabled={requesting}
+                onClick={handleActivationRequest}>
+                {requesting ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Send className="size-4" />
+                )}
+
+                {requesting ? "Submitting..." : "Request Account Activation"}
+              </Button>
+            </>
+          )}
+
+          <Button
+            nativeButton={false}
+            variant="outline"
+            size="lg"
+            className="mt-3 w-full"
+            render={<Link href="/shop" />}>
+            <ShoppingBag className="size-4" />
+            Back to Shop
+          </Button>
+        </div>
       </div>
     );
   }

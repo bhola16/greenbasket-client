@@ -42,3 +42,13 @@ export const updateAdminStatus = async (
 
   return result.data;
 };
+
+export const reviewAdminActivationRequest = async (
+  id: string,
+  action: "approve" | "reject",
+) => {
+  return apiFetch(`/api/admin/admins/${id}/activation-request`, {
+    method: "PATCH",
+    body: JSON.stringify({ action }),
+  });
+};

@@ -2,6 +2,8 @@
 
 import {
   AlertCircle,
+  Check,
+  Clock,
   Loader2,
   RefreshCw,
   Search,
@@ -13,22 +15,36 @@ import {
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-
 import { useSession } from "@/lib/auth-client";
 
-import { getCustomers, updateCustomerStatus } from "@/lib/admin/customers-api";
+import {
+  getManagers,
+  updateManagerStatus,
+  reviewActivationRequest,
+} from "@/lib/admin/managers-api";
 
-import { getAdmins, updateAdminStatus } from "@/lib/admin/admins-api";
+import {
+  getCustomers,
+  updateCustomerStatus,
+  reviewCustomerActivationRequest,
+} from "@/lib/admin/customers-api";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import {
+  getAdmins,
+  updateAdminStatus,
+  reviewAdminActivationRequest,
+} from "@/lib/admin/admins-api";
+
 import {
   Card,
   CardContent,
   CardDescription,
-  CardTitle,
   CardHeader,
+  CardTitle,
 } from "@/components/ui/card";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -60,35 +76,37 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+type Role = "customer" | "manager" | "admin";
+
 type User = {
   _id: string;
   name: string;
   email: string;
-  role: "customer" | "admin";
+  role: Role;
   status: "active" | "inactive";
+  activationRequestStatus?: "none" | "pending" | "approved" | "rejected";
 };
 
+type Action = "status" | "approve" | "reject";
+
 const ITEMS_PER_PAGE = 10;
+
+// ==================== SKELETON ====================
 
 function UsersSkeleton() {
   return (
     <Card>
       <CardContent className="space-y-5 p-5">
-        <div className="space-y-2">
-          <Skeleton className="h-7 w-48" />
-          <Skeleton className="h-4 w-64 max-w-full" />
-        </div>
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-4 w-72 max-w-full" />
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, index) => (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
             <Skeleton key={index} className="h-24 rounded-xl" />
           ))}
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Skeleton className="h-10 flex-1" />
-          <Skeleton className="h-10 w-40" />
-        </div>
+        <Skeleton className="h-10 w-full" />
 
         {Array.from({ length: 5 }).map((_, index) => (
           <Skeleton key={index} className="h-12 w-full" />
@@ -98,7 +116,17 @@ function UsersSkeleton() {
   );
 }
 
-export default function UsersTable({ role }: { role: "customer" | "admin" }) {
+// ==================== ROLE TABLE ====================
+
+function RoleUsersTable({
+  userRole,
+  title,
+  description,
+}: {
+  userRole: Role;
+  title: string;
+  description: string;
+}) {
   const [users, setUsers] = useState<User[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
@@ -110,13 +138,13 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [action, setAction] = useState<Action>("status");
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const { data: session, isPending: sessionPending } = useSession();
   const currentUserId = session?.user?.id;
 
-  const title = role === "customer" ? "Customers" : "Admins";
-  const label = role === "customer" ? "Customer" : "Admin";
+  // ==================== LOAD USERS ====================
 
   const loadUsers = useCallback(
     async (refresh = false, signal?: AbortSignal) => {
@@ -129,14 +157,24 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
 
         setError(null);
 
-        const data =
-          role === "customer"
-            ? await getCustomers(signal)
-            : await getAdmins(signal);
+        let result: User[];
+
+        if (userRole === "manager") {
+          result = await getManagers(signal);
+        } else if (userRole === "customer") {
+          result = await getCustomers(signal);
+        } else {
+          result = await getAdmins(signal);
+        }
 
         if (signal?.aborted) return;
 
-        setUsers(data);
+        setUsers(
+          result.map((user) => ({
+            ...user,
+            role: userRole,
+          })),
+        );
 
         if (refresh) {
           toast.success(`${title} refreshed successfully.`);
@@ -158,66 +196,89 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
         }
       }
     },
-    [role, title],
+    [userRole, title],
   );
 
   useEffect(() => {
     const controller = new AbortController();
-
-    setSearch("");
-    setStatus("all");
-    setPage(1);
 
     loadUsers(false, controller.signal);
 
     return () => controller.abort();
   }, [loadUsers]);
 
-  const handleStatusChange = async () => {
-    if (!selectedUser || updatingId) return;
+  // ==================== ACTIONS ====================
 
-    const user = selectedUser;
+  const openDialog = (user: User, type: Action) => {
+    setSelectedUser(user);
+    setAction(type);
+    setDialogOpen(true);
+  };
 
-    // Prevent admins from changing their own account.
-    if (role === "admin" && user._id === currentUserId) {
-      toast.error("You cannot change your own account status.");
-      setDialogOpen(false);
-      return;
-    }
+  const handleConfirm = async () => {
+  if (!selectedUser || updatingId) return;
 
-    const newStatus = user.status === "active" ? "inactive" : "active";
+  const user = selectedUser;
 
+  if (user.role === "admin" && user._id === currentUserId) {
+    toast.error("You cannot modify your own account.");
     setDialogOpen(false);
-    setUpdatingId(user._id);
+    return;
+  }
 
-    try {
-      const updated =
-        role === "customer"
-          ? await updateCustomerStatus(user._id, newStatus)
-          : await updateAdminStatus(user._id, newStatus);
+  setDialogOpen(false);
+  setUpdatingId(user._id);
 
-      setUsers((previous) =>
-        previous.map((item) =>
-          item._id === user._id ? { ...item, ...updated } : item,
-        ),
-      );
+  try {
+    if (action === "status") {
+      const newStatus =
+        user.status === "active" ? "inactive" : "active";
+
+      if (userRole === "manager") {
+        await updateManagerStatus(user._id, newStatus);
+      } else if (userRole === "customer") {
+        await updateCustomerStatus(user._id, newStatus);
+      } else {
+        await updateAdminStatus(user._id, newStatus);
+      }
 
       toast.success(
-        `${label} ${
+        `Account ${
           newStatus === "active" ? "activated" : "deactivated"
         } successfully.`,
       );
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : `Failed to update ${role}.`,
-      );
-    } finally {
-      setUpdatingId(null);
-      setSelectedUser(null);
-    }
-  };
+    } else {
+      if (userRole === "manager") {
+        await reviewActivationRequest(user._id, action);
+      } else if (userRole === "customer") {
+        await reviewCustomerActivationRequest(user._id, action);
+      } else {
+        await reviewAdminActivationRequest(user._id, action);
+      }
 
-  // Statistics
+      toast.success(
+        `Activation request ${
+          action === "approve" ? "approved" : "rejected"
+        } successfully.`,
+      );
+    }
+
+    // Automatically fetch updated users from the backend
+    await loadUsers(false);
+  } catch (error) {
+    toast.error(
+      error instanceof Error
+        ? error.message
+        : "Failed to update account.",
+    );
+  } finally {
+    setUpdatingId(null);
+    setSelectedUser(null);
+  }
+};
+
+  // ==================== STATISTICS ====================
+
   const stats = [
     {
       title: `Total ${title}`,
@@ -237,9 +298,17 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
       icon: UserX,
       color: "bg-red-500/10 text-red-600 dark:text-red-400",
     },
+    {
+      title: "Pending Requests",
+      value: users.filter((user) => user.activationRequestStatus === "pending")
+        .length,
+      icon: Clock,
+      color: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    },
   ];
 
-  // Search and filtering
+  // ==================== FILTERS ====================
+
   const filteredUsers = users.filter((user) => {
     const keyword = search.trim().toLowerCase();
 
@@ -252,7 +321,6 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
     return matchesSearch && matchesStatus;
   });
 
-  // Pagination
   const totalPages = Math.max(
     1,
     Math.ceil(filteredUsers.length / ITEMS_PER_PAGE),
@@ -274,55 +342,46 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
     setPage(1);
   };
 
+  // ==================== LOADING ====================
+
   if (loading) {
     return <UsersSkeleton />;
   }
 
+  // ==================== ERROR ====================
+
   if (error) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center p-4">
-        <Card className="w-full max-w-md overflow-hidden text-center shadow-sm">
+      <Card className="text-center">
+        <CardHeader className="items-center">
+          <div className="flex size-20 items-center justify-center rounded-full bg-red-500/10 text-red-600">
+            <AlertCircle className="size-10" />
+          </div>
 
-          <CardHeader className="items-center space-y-3 px-6 pt-8 text-center">
-            <div className="relative mb-3">
-              <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-red-100 text-red-600 ring-8 ring-red-50 dark:bg-red-950 dark:text-red-400 dark:ring-red-950/50">
-                <AlertCircle className="size-12" strokeWidth={1.5} />
-              </div>
-            </div>
+          <CardTitle>Failed to Load {title}</CardTitle>
+          <CardDescription>{error}</CardDescription>
+        </CardHeader>
 
-            <CardTitle className="text-2xl">Failed to Load {title}</CardTitle>
-
-            <CardDescription className="leading-relaxed">
-              {error.toLowerCase().includes("fetch")
-                ? "Failed to connect to the server. Please check your internet connection and try again."
-                : error}
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="flex justify-center">
-            <Button
-              onClick={() => loadUsers()}
-              disabled={refreshing}
-              className="gap-2 bg-green-600 hover:bg-green-700">
-              <RefreshCw className="size-4" />
-              Try Again
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+        <CardContent>
+          <Button onClick={() => loadUsers()}>
+            <RefreshCw className="size-4" />
+            Try Again
+          </Button>
+        </CardContent>
+      </Card>
     );
   }
 
+  // ==================== UI ====================
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold">Manage {title}</h2>
 
-          <p className="text-sm text-muted-foreground">
-            View and manage registered {role} accounts.
-          </p>
+          <p className="text-sm text-muted-foreground">{description}</p>
         </div>
 
         <Button
@@ -330,13 +389,12 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
           disabled={refreshing || updatingId !== null}
           onClick={() => loadUsers(true)}>
           <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
-
           {refreshing ? "Refreshing..." : "Refresh"}
         </Button>
       </div>
 
       {/* Statistics */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
           <Card key={stat.title}>
             <CardContent className="flex items-center justify-between p-5">
@@ -357,8 +415,8 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
       {/* Users table */}
       <Card>
         <CardContent className="space-y-5 p-4 sm:p-5">
-          {/* Search and filter */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          {/* Search and filters */}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 
@@ -406,6 +464,7 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Activation Request</TableHead>
                   <TableHead>Action</TableHead>
                 </TableRow>
               </TableHeader>
@@ -413,7 +472,7 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
               <TableBody>
                 {paginatedUsers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-12 text-center">
+                    <TableCell colSpan={5} className="py-12 text-center">
                       <div className="flex flex-col items-center gap-3">
                         <Users className="size-10 text-muted-foreground" />
 
@@ -424,7 +483,7 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
                         <p className="text-sm text-muted-foreground">
                           {hasFilters
                             ? "Try changing your search or filters."
-                            : `Registered ${title.toLowerCase()} will appear here.`}
+                            : "Registered users will appear here."}
                         </p>
 
                         {hasFilters && (
@@ -438,7 +497,12 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
                 ) : (
                   paginatedUsers.map((user) => {
                     const isCurrentUser =
-                      role === "admin" && user._id === currentUserId;
+                      userRole === "admin" && user._id === currentUserId;
+
+                    const disabled =
+                      updatingId !== null ||
+                      (userRole === "admin" &&
+                        (sessionPending || !currentUserId || isCurrentUser));
 
                     return (
                       <TableRow key={user._id}>
@@ -450,6 +514,7 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
                           {user.email}
                         </TableCell>
 
+                        {/* Account status */}
                         <TableCell>
                           <Badge
                             variant="outline"
@@ -462,20 +527,56 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
                           </Badge>
                         </TableCell>
 
+                        {/* Activation request */}
+                        <TableCell>
+                          {user.activationRequestStatus === "pending" ? (
+                            <div className="flex items-center gap-2">
+                              <Badge
+                                variant="outline"
+                                className="border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                                Pending
+                              </Badge>
+
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={disabled}
+                                onClick={() => openDialog(user, "approve")}>
+                                <Check className="size-4" />
+                                Approve
+                              </Button>
+
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={disabled}
+                                onClick={() => openDialog(user, "reject")}>
+                                <X className="size-4" />
+                                Reject
+                              </Button>
+                            </div>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className={
+                                user.activationRequestStatus === "approved"
+                                  ? "bg-green-500/10 text-green-600"
+                                  : user.activationRequestStatus === "rejected"
+                                    ? "bg-red-500/10 text-red-600"
+                                    : ""
+                              }>
+                              {user.activationRequestStatus || "None"}
+                            </Badge>
+                          )}
+                        </TableCell>
+
+                        {/* Account action */}
                         <TableCell>
                           <Button
                             size="sm"
                             variant="outline"
-                            disabled={
-                              updatingId !== null ||
-                              isCurrentUser ||
-                              (role === "admin" &&
-                                (sessionPending || !currentUserId))
-                            }
-                            onClick={() => {
-                              setSelectedUser(user);
-                              setDialogOpen(true);
-                            }}>
+                            disabled={disabled}
+                            onClick={() => openDialog(user, "status")}>
                             {isCurrentUser ? (
                               "Your Account"
                             ) : (
@@ -540,24 +641,55 @@ export default function UsersTable({ role }: { role: "customer" | "admin" }) {
       <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirm Account Status Change</AlertDialogTitle>
+            <AlertDialogTitle>Confirm User Action</AlertDialogTitle>
 
             <AlertDialogDescription>
               Are you sure you want to{" "}
-              {selectedUser?.status === "active" ? "deactivate" : "activate"}{" "}
-              {selectedUser?.name}&apos;s account?
+              {action === "status"
+                ? selectedUser?.status === "active"
+                  ? "deactivate"
+                  : "activate"
+                : action}{" "}
+              {selectedUser?.name}&apos;s{" "}
+              {action === "status" ? "account" : "activation request"}?
             </AlertDialogDescription>
           </AlertDialogHeader>
 
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
 
-            <AlertDialogAction onClick={handleStatusChange}>
+            <AlertDialogAction onClick={handleConfirm}>
               Confirm
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+// ==================== MAIN COMPONENT ====================
+
+export default function UsersTable() {
+  return (
+    <div className="space-y-12">
+      <RoleUsersTable
+        userRole="manager"
+        title="Managers"
+        description="Manage manager accounts and activation requests."
+      />
+
+      <RoleUsersTable
+        userRole="customer"
+        title="Customers"
+        description="Manage customer accounts and activation requests."
+      />
+
+      <RoleUsersTable
+        userRole="admin"
+        title="Admins"
+        description="Manage administrator accounts and activation requests."
+      />
     </div>
   );
 }

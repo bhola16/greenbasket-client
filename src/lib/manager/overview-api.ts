@@ -54,3 +54,18 @@ export const requestAccountActivation = async () => {
 
   return result;
 };
+
+export const getManagerActivationStatus = async () => {
+  const response = await apiFetch("/api/manager/activation-status", {
+    method: "GET",
+    cache: "no-store",
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Failed to get activation status.");
+  }
+
+  return result.data;
+};

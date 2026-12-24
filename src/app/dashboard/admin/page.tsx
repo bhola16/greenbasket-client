@@ -3,10 +3,13 @@
 import {
   AlertCircle,
   BarChart3,
+  CheckCircle2,
   Clock,
+  Clock3,
   LayoutDashboard,
   Package,
   RefreshCw,
+  ShieldAlert,
   ShoppingBag,
   Store,
   Truck,
@@ -45,7 +48,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-import { getAdminOverview, type AdminOverview } from "@/lib/admin/overview";
+import {
+  getAdminActivationStatus,
+  getAdminOverview,
+  requestAdminActivation,
+  type AdminOverview,
+} from "@/lib/admin/overview";
+import { useSession } from "@/lib/auth-client";
 
 // Chart colors
 const STATUS_COLORS: Record<string, string> = {
@@ -95,11 +104,18 @@ function ChartEmptyState() {
 }
 
 export default function AdminDashboard() {
-  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const { data: session, isPending: sessionPending } = useSession();
 
+  const [requesting, setRequesting] = useState(false);
+  const [requested, setRequested] = useState(false);
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isInactive =
+    session?.user?.status === "inactive" ||
+    error?.toLowerCase().includes("inactive");
 
   // Load dashboard overview
   const loadOverview = useCallback(async (refresh = false) => {
@@ -134,8 +150,39 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
+    if (sessionPending || isInactive) return;
+
     loadOverview();
-  }, [loadOverview]);
+  }, [sessionPending, isInactive, loadOverview]);
+
+  useEffect(() => {
+    if (!isInactive) return;
+
+    getAdminActivationStatus()
+      .then((data) => {
+        setRequested(data.activationRequestStatus === "pending");
+      })
+      .catch(() => {});
+  }, [isInactive]);
+
+  const handleActivationRequest = async () => {
+    try {
+      setRequesting(true);
+
+      await requestAdminActivation();
+
+      setRequested(true);
+      toast.success("Activation request submitted successfully.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to submit activation request.",
+      );
+    } finally {
+      setRequesting(false);
+    }
+  };
 
   // Dashboard statistics
   const stats = [
@@ -207,12 +254,63 @@ export default function AdminDashboard() {
     return <AdminDashboardSkeleton />;
   }
 
+  if (isInactive) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center p-4">
+        <Card className="w-full max-w-md text-center shadow-sm">
+          <CardHeader className="items-center space-y-3 pt-8">
+            {/* Status Icon */}
+            <div
+              className={`mx-auto flex size-24 items-center justify-center rounded-full ring-8 ${
+                requested
+                  ? "bg-amber-100 text-amber-600 ring-amber-50 dark:bg-amber-950"
+                  : "bg-red-100 text-red-600 ring-red-50 dark:bg-red-950"
+              }`}>
+              {requested ? (
+                <CheckCircle2 className="size-12" strokeWidth={1.5} />
+              ) : (
+                <ShieldAlert className="size-12" strokeWidth={1.5} />
+              )}
+            </div>
+
+            {/* Status Title */}
+            <CardTitle className="text-2xl">
+              {requested ? "Activation Request Submitted" : "Account Inactive"}
+            </CardTitle>
+
+            {/* Status Description */}
+            <CardDescription className="leading-relaxed">
+              {requested
+                ? "Your activation request has been submitted and is awaiting approval from another admin."
+                : "Your admin account is inactive. Please request account reactivation to access the dashboard."}
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent>
+            {requested ? (
+              <div className="flex items-center justify-center gap-2 rounded-xl bg-amber-500/10 p-3 text-sm font-medium text-amber-600">
+                <Clock3 className="size-4" />
+                Pending Approval
+              </div>
+            ) : (
+              <Button
+                className="mt-6 w-full bg-green-600 hover:bg-green-700"
+                disabled={requesting}
+                onClick={handleActivationRequest}>
+                {requesting ? "Submitting..." : "Request Account Activation"}
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   // API error
   if (error && !overview) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center p-4">
         <Card className="w-full max-w-md overflow-hidden text-center shadow-sm">
-
           <CardHeader className="items-center space-y-3 px-6 pt-8 text-center">
             <div className="relative mb-3">
               <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-red-100 text-red-600 ring-8 ring-red-50 dark:bg-red-950 dark:text-red-400 dark:ring-red-950/50">

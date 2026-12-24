@@ -36,3 +36,32 @@ export async function getAdminOverview(): Promise<AdminOverview> {
 
   return data.data;
 }
+
+export const getAdminActivationStatus = async () => {
+  const response = await apiFetch("/api/admin/activation-status", {
+    method: "GET",
+    cache: "no-store",
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Failed to get activation status.");
+  }
+
+  return result.data;
+};
+
+export const requestAdminActivation = async () => {
+  const response = await apiFetch("/api/admin/request-activation", {
+    method: "POST",
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Failed to submit request.");
+  }
+
+  return result;
+};

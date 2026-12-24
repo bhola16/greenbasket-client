@@ -16,14 +16,14 @@ import {
   XCircle,
 } from "lucide-react";
 
-import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
-
 import {
   getAdminTransactions,
   type PaymentStatus,
   type Transaction,
 } from "@/lib/admin/transactions";
+import { useSession } from "@/lib/auth-client";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import {
   Card,
@@ -54,6 +54,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { AdminAccountInactive } from "../AdminAccountInactive";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -143,6 +144,10 @@ function TransactionSkeleton() {
 }
 
 export default function TransactionsTable() {
+  const { data: session, isPending: sessionPending } = useSession();
+
+  const isInactive = session?.user?.status === "inactive";
+
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [status, setStatus] = useState("ALL");
   const [search, setSearch] = useState("");
@@ -183,8 +188,10 @@ export default function TransactionsTable() {
   }, []);
 
   useEffect(() => {
-    loadTransactions();
-  }, [loadTransactions]);
+    if (sessionPending || !session || isInactive) return;
+
+    void loadTransactions();
+  }, [sessionPending, session, isInactive, loadTransactions]);
 
   // Statistics
   const paid = transactions.filter((t) => t.paymentStatus === "PAID").length;
@@ -270,10 +277,13 @@ export default function TransactionsTable() {
   };
 
   // Initial loading
-  if (loading) {
+  if (sessionPending || (loading && !isInactive)) {
     return <TransactionSkeleton />;
   }
 
+  if (isInactive) {
+    return <AdminAccountInactive />;
+  }
   // API error
   if (error) {
     return (

@@ -15,8 +15,8 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import Loading from "./loading";
 
@@ -151,13 +151,11 @@ export default function ProfilePage() {
                 Please request activation from your dashboard.
               </p>
 
-              {role === "customer" && (
-                <Link
-                  href="/dashboard/customer"
-                  className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-red-700 underline dark:text-red-400">
-                  Go to Dashboard
-                </Link>
-              )}
+              <Link
+                href="/dashboard/customer"
+                className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-red-700 underline dark:text-red-400">
+                Go to Dashboard
+              </Link>
             </div>
           </div>
         )}

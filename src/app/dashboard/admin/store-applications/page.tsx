@@ -1,28 +1,28 @@
 "use client";
 
 import {
-  Store,
-  Clock3,
-  CheckCircle2,
-  XCircle,
-  Search,
-  RefreshCw,
-  MoreHorizontal,
-  Eye,
+  AlertCircle,
+  CalendarDays,
   Check,
-  X,
-  RotateCcw,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Mail,
-  Phone,
-  MapPin,
-  CalendarDays,
+  Clock3,
+  Eye,
   FileText,
-  ShieldCheck,
-  Loader2,
   LayoutDashboard,
-  AlertCircle,
+  Loader2,
+  Mail,
+  MapPin,
+  MoreHorizontal,
+  Phone,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Store,
+  X,
+  XCircle,
 } from "lucide-react";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -35,10 +35,16 @@ import {
   type StoreStatus,
 } from "@/lib/admin/store-application-api";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -75,6 +81,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { authClient } from "@/lib/auth-client";
+import { AdminAccountInactive } from "../AdminAccountInactive";
 
 // ==================== Types ====================
 
@@ -201,6 +209,10 @@ function ApplicationsSkeleton() {
 // ==================== Main Page ====================
 
 export default function StoreApplicationsPage() {
+  const { data: session, isPending: sessionLoading } = authClient.useSession();
+
+  const isInactive = session?.user?.status === "inactive";
+
   const [applications, setApplications] = useState<StoreApplication[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -253,9 +265,10 @@ export default function StoreApplicationsPage() {
   }, []);
 
   useEffect(() => {
-    void fetchApplications();
-  }, [fetchApplications]);
+    if (sessionLoading || !session || isInactive) return;
 
+    void fetchApplications();
+  }, [sessionLoading, session, isInactive, fetchApplications]);
   // ==================== Statistics ====================
 
   const stats = useMemo(
@@ -412,6 +425,14 @@ export default function StoreApplicationsPage() {
 
   // ==================== Loading State ====================
 
+  if (sessionLoading) {
+    return <ApplicationsSkeleton />;
+  }
+
+  if (isInactive) {
+    return <AdminAccountInactive />;
+  }
+
   if (loading) {
     return (
       <main className="min-h-screen bg-[#f7f9f7] p-4 dark:bg-background md:p-6 lg:p-8">
@@ -423,46 +444,43 @@ export default function StoreApplicationsPage() {
   }
 
   // ==================== API Error State ====================
-if (error && applications.length === 0) {
-  return (
-    <div className="flex min-h-[70vh] items-center justify-center p-4">
-      <Card className="w-full max-w-md overflow-hidden text-center shadow-sm">
-
-        <CardHeader className="items-center space-y-3 px-6 pt-8 text-center">
-          <div className="relative mb-3">
-            <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-red-100 text-red-600 ring-8 ring-red-50 dark:bg-red-950 dark:text-red-400 dark:ring-red-950/50">
-              <AlertCircle className="size-12" strokeWidth={1.5} />
+  if (error && applications.length === 0) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center p-4">
+        <Card className="w-full max-w-md overflow-hidden text-center shadow-sm">
+          <CardHeader className="items-center space-y-3 px-6 pt-8 text-center">
+            <div className="relative mb-3">
+              <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-red-100 text-red-600 ring-8 ring-red-50 dark:bg-red-950 dark:text-red-400 dark:ring-red-950/50">
+                <AlertCircle className="size-12" strokeWidth={1.5} />
+              </div>
             </div>
-          </div>
 
-          <CardTitle className="text-2xl">
-            Failed to Load Applications
-          </CardTitle>
+            <CardTitle className="text-2xl">
+              Failed to Load Applications
+            </CardTitle>
 
-          <CardDescription className="leading-relaxed">
-            {error.toLowerCase().includes("fetch")
-              ? "Failed to connect to the server. Please check your internet connection and try again."
-              : error}
-          </CardDescription>
-        </CardHeader>
+            <CardDescription className="leading-relaxed">
+              {error.toLowerCase().includes("fetch")
+                ? "Failed to connect to the server. Please check your internet connection and try again."
+                : error}
+            </CardDescription>
+          </CardHeader>
 
-        <CardContent className="flex justify-center">
-          <Button
-            onClick={() => void fetchApplications(true)}
-            disabled={refreshing}
-            className="gap-2 bg-green-600 hover:bg-green-700"
-          >
-            <RefreshCw
-              className={`size-4 ${refreshing ? "animate-spin" : ""}`}
-            />
-            {refreshing ? "Retrying..." : "Try Again"}
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-  
+          <CardContent className="flex justify-center">
+            <Button
+              onClick={() => void fetchApplications(true)}
+              disabled={refreshing}
+              className="gap-2 bg-green-600 hover:bg-green-700">
+              <RefreshCw
+                className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+              />
+              {refreshing ? "Retrying..." : "Try Again"}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   // ==================== Main Render ====================
 
