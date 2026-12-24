@@ -1,19 +1,21 @@
 "use client";
 
 import { apiFetch } from "@/lib/api-fetch";
-import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
-import { useSearchParams } from "next/navigation";
+import { authClient } from "@/lib/auth-client";
 import {
-  CreditCard,
-  MapPin,
-  User,
-  Phone,
-  Loader2,
-  ShieldCheck,
   ArrowLeft,
+  CreditCard,
+  Loader2,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  User,
 } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { AccountInactive } from "../AccountInactive";
 
 export default function CheckoutPage() {
   const [customerName, setCustomerName] = useState("");
@@ -28,8 +30,27 @@ export default function CheckoutPage() {
 
   const isBuyNow = Boolean(productId);
 
+  const { data: session, isPending } = authClient.useSession();
+
+  const isInactive = session?.user?.status === "inactive";
+
+  useEffect(() => {
+    if (!isPending && isInactive) {
+      toast.error("Your account is inactive. Please request activation.", {
+        id: "account-inactive",
+        duration: 3000,
+      });
+    }
+  }, [isPending, isInactive]);
+
   const handleCheckout = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (isInactive) {
+      toast.error("Your account is inactive.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -71,6 +92,43 @@ export default function CheckoutPage() {
 
   const inputStyle =
     "w-full rounded-xl border bg-background px-4 py-3 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/20";
+
+  if (isPending) {
+    return (
+      <main className="mx-auto max-w-2xl space-y-6 px-2 mb-5 animate-pulse">
+        <div className="h-5 w-28 rounded bg-muted" />
+
+        <div className="overflow-hidden rounded-3xl border bg-card">
+          <div className="space-y-3 border-b bg-muted/30 p-6 sm:p-8">
+            <div className="size-12 rounded-xl bg-muted" />
+            <div className="h-9 w-36 rounded bg-muted" />
+            <div className="h-4 w-3/4 rounded bg-muted" />
+          </div>
+
+          <div className="space-y-6 p-6 sm:p-8">
+            <div className="space-y-2">
+              <div className="h-6 w-44 rounded bg-muted" />
+              <div className="h-4 w-64 rounded bg-muted" />
+            </div>
+
+            {[1, 2, 3].map((item) => (
+              <div key={item} className="space-y-2">
+                <div className="h-4 w-32 rounded bg-muted" />
+                <div className="h-12 w-full rounded-xl bg-muted" />
+              </div>
+            ))}
+
+            <div className="h-20 rounded-xl bg-muted" />
+            <div className="h-12 rounded-xl bg-muted" />
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (isInactive) {
+    return <AccountInactive />;
+  }
 
   return (
     <main className="mx-auto max-w-2xl px-2 mb-5">

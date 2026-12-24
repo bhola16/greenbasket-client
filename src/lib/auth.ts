@@ -30,6 +30,7 @@ export const auth = betterAuth({
         defaultValue: "customer",
         input: false,
       },
+
       requestedRole: {
         type: ["customer", "manager"],
         defaultValue: "customer",
@@ -41,6 +42,18 @@ export const auth = betterAuth({
         type: ["active", "inactive"],
         required: false,
         defaultValue: "active",
+        input: false,
+      },
+
+      activationRequestStatus: {
+        type: ["pending", "approved", "rejected"],
+        required: false,
+        input: false,
+      },
+
+      activationRequestedAt: {
+        type: "date",
+        required: false,
         input: false,
       },
     },

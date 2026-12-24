@@ -416,7 +416,7 @@ export default function MyStorePage() {
       <div className="flex min-h-[60vh] items-center justify-center p-4">
         <Card className="w-full max-w-md text-center">
           <CardHeader className="items-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
+            <div className="flex mx-auto h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
               <ShieldAlert className="h-8 w-8 text-destructive" />
             </div>
 

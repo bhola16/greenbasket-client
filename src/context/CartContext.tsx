@@ -89,9 +89,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setCart([]);
       setError("Unable to load your cart. Please try again.");
 
-      toast.error("Failed to load cart.", {
-        id: "cart-fetch-error",
-      });
+      // toast.error("Failed to load cart.", {
+      //   id: "cart-fetch-error",
+      // });
     } finally {
       setLoading(false);
     }

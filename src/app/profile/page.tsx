@@ -11,6 +11,7 @@ import {
   Save,
   ShieldCheck,
   UserRound,
+  XCircle,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -26,25 +27,38 @@ export default function ProfilePage() {
   const { data: session, isPending } = authClient.useSession();
 
   const user = session?.user;
+  const isInactive = user?.status === "inactive";
 
   const [name, setName] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [initializedUserId, setInitializedUserId] = useState("");
 
-  // Initialize form values when the authenticated user changes.
-  if (user && initializedUserId !== user.id) {
-    setInitializedUserId(user.id);
-    setName(user.name || "");
-    setImageUrl(user.image || "");
-  }
+  // Initialize form values
+  useEffect(() => {
+    if (user && initializedUserId !== user.id) {
+      setInitializedUserId(user.id);
+      setName(user.name || "");
+      setImageUrl(user.image || "");
+    }
+  }, [user, initializedUserId]);
 
-  // Redirect unauthenticated users.
+  // Redirect unauthenticated users
   useEffect(() => {
     if (!isPending && !user) {
       router.replace("/login");
     }
   }, [isPending, user, router]);
+
+  // Inactive account toast
+  useEffect(() => {
+    if (!isPending && isInactive) {
+      toast.error("Your account is inactive. Profile editing is disabled.", {
+        id: "account-inactive",
+        duration: 3000,
+      });
+    }
+  }, [isPending, isInactive]);
 
   const role = (
     (user as typeof user & { role?: UserRole })?.role || "user"
@@ -52,6 +66,11 @@ export default function ProfilePage() {
 
   const handleUpdateProfile = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (isInactive) {
+      toast.error("Inactive accounts cannot update profile information.");
+      return;
+    }
 
     if (!name.trim()) {
       toast.error("Name is required.");
@@ -92,12 +111,15 @@ export default function ProfilePage() {
     }
   };
 
- if (isPending || !user || initializedUserId !== user.id) {
-   return <Loading />;
- }
+  if (isPending || !user || initializedUserId !== user.id) {
+    return <Loading />;
+  }
+
+  const inputStyle =
+    "w-full rounded-xl border bg-background px-4 py-3 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/10 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
 
   return (
-    <main className="min-h-screen bg-muted/30 px-4 sm:mb-15 py-10 sm:px-6">
+    <main className="min-h-screen bg-muted/30 px-4 py-10 sm:mb-15 sm:px-6">
       <div className="mx-auto max-w-5xl">
         <div className="mb-8">
           <Link
@@ -114,14 +136,40 @@ export default function ProfilePage() {
           </p>
         </div>
 
+        {/* Inactive Account Warning */}
+        {isInactive && (
+          <div className="mb-6 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/30">
+            <XCircle className="mt-0.5 size-5 shrink-0 text-red-600" />
+
+            <div>
+              <h2 className="font-semibold text-red-700 dark:text-red-400">
+                Account Inactive
+              </h2>
+
+              <p className="mt-1 text-sm text-red-600 dark:text-red-400">
+                You cannot edit your profile while your account is inactive.
+                Please request activation from your dashboard.
+              </p>
+
+              {role === "customer" && (
+                <Link
+                  href="/dashboard/customer"
+                  className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-red-700 underline dark:text-red-400">
+                  Go to Dashboard
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-6 lg:grid-cols-3">
           {/* Profile Summary */}
           <section className="h-fit rounded-2xl border bg-background p-6 shadow-sm">
             <div className="flex flex-col items-center text-center">
               <div className="relative mb-4 size-32 overflow-hidden rounded-full border-4 border-green-500 bg-green-50">
-                {imageUrl ? (
+                {user.image ? (
                   <Image
-                    src={imageUrl}
+                    src={user.image}
                     alt="Profile"
                     fill
                     sizes="124px"
@@ -132,7 +180,8 @@ export default function ProfilePage() {
                 )}
               </div>
 
-              <h2 className="text-xl font-bold">{name}</h2>
+              <h2 className="text-xl font-bold">{user.name}</h2>
+
               <p className="mt-1 text-sm text-muted-foreground">{user.email}</p>
 
               <span className="mt-4 rounded-full bg-green-100 px-4 py-1.5 text-xs font-semibold capitalize text-green-700">
@@ -147,24 +196,40 @@ export default function ProfilePage() {
                 <div className="rounded-lg bg-green-50 p-2 text-green-600">
                   <Mail size={18} />
                 </div>
+
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">Email Address</p>
                   <p className="truncate text-sm font-medium">{user.email}</p>
                 </div>
               </div>
 
+              {/* Account Status */}
               <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-green-50 p-2 text-green-600">
+                <div
+                  className={`rounded-lg p-2 ${
+                    isInactive
+                      ? "bg-red-100 text-red-600"
+                      : "bg-green-50 text-green-600"
+                  }`}>
                   <ShieldCheck size={18} />
                 </div>
+
                 <div>
                   <p className="text-xs text-muted-foreground">
                     Account Status
                   </p>
-                  <p className="flex items-center gap-1 text-sm font-medium">
-                    <CheckCircle2 size={14} className="text-green-600" />
-                    Active
-                  </p>
+
+                  {isInactive ? (
+                    <p className="flex items-center gap-1 text-sm font-medium text-red-600">
+                      <XCircle size={14} />
+                      Inactive
+                    </p>
+                  ) : (
+                    <p className="flex items-center gap-1 text-sm font-medium text-green-600">
+                      <CheckCircle2 size={14} />
+                      Active
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -172,8 +237,10 @@ export default function ProfilePage() {
                 <div className="rounded-lg bg-green-50 p-2 text-green-600">
                   <CalendarDays size={18} />
                 </div>
+
                 <div>
                   <p className="text-xs text-muted-foreground">Member Since</p>
+
                   <p className="text-sm font-medium">
                     {new Date(user.createdAt).toLocaleDateString("en-US", {
                       day: "numeric",
@@ -190,8 +257,11 @@ export default function ProfilePage() {
           <section className="rounded-2xl border bg-background p-6 shadow-sm lg:col-span-2">
             <div className="mb-6">
               <h2 className="text-xl font-bold">Edit Profile</h2>
+
               <p className="mt-1 text-sm text-muted-foreground">
-                Update your profile information below.
+                {isInactive
+                  ? "Profile editing is disabled for inactive accounts."
+                  : "Update your profile information below."}
               </p>
             </div>
 
@@ -228,7 +298,8 @@ export default function ProfilePage() {
                       value={imageUrl}
                       onChange={(e) => setImageUrl(e.target.value)}
                       placeholder="https://example.com/profile.jpg"
-                      className="w-full rounded-xl border bg-background px-4 py-3 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/10"
+                      disabled={isInactive || isSaving}
+                      className={inputStyle}
                     />
 
                     <p className="mt-2 text-xs text-muted-foreground">
@@ -254,9 +325,10 @@ export default function ProfilePage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Enter your full name"
+                  disabled={isInactive || isSaving}
                   required
                   maxLength={100}
-                  className="w-full rounded-xl border bg-background px-4 py-3 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/10"
+                  className={inputStyle}
                 />
               </div>
 
@@ -273,7 +345,7 @@ export default function ProfilePage() {
                   type="email"
                   value={user.email}
                   disabled
-                  className="w-full cursor-not-allowed rounded-xl border bg-muted px-4 py-3 text-sm text-muted-foreground"
+                  className={inputStyle}
                 />
 
                 <p className="mt-2 text-xs text-muted-foreground">
@@ -290,7 +362,7 @@ export default function ProfilePage() {
                 <input
                   value={role.charAt(0).toUpperCase() + role.slice(1)}
                   disabled
-                  className="w-full cursor-not-allowed rounded-xl border bg-muted px-4 py-3 text-sm capitalize text-muted-foreground"
+                  className={`${inputStyle} capitalize`}
                 />
               </div>
 
@@ -298,9 +370,14 @@ export default function ProfilePage() {
               <div className="flex justify-end border-t pt-5">
                 <button
                   type="submit"
-                  disabled={isSaving || !name.trim()}
+                  disabled={isInactive || isSaving || !name.trim()}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60">
-                  {isSaving ? (
+                  {isInactive ? (
+                    <>
+                      <XCircle size={17} />
+                      Account Inactive
+                    </>
+                  ) : isSaving ? (
                     <>
                       <Loader2 size={17} className="animate-spin" />
                       Saving...

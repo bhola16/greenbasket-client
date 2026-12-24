@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  AlertCircle,
   CheckCircle2,
   Clock,
+  Loader2,
   Package,
   ReceiptText,
   RotateCw,
@@ -12,8 +14,6 @@ import {
   Truck,
   WalletCards,
   XCircle,
-  AlertCircle,
-  Loader2,
 } from "lucide-react";
 
 import { useEffect, useMemo, useState } from "react";
@@ -22,6 +22,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { authClient } from "@/lib/auth-client";
+import { AccountInactive } from "../AccountInactive";
 
 import {
   Dialog,
@@ -60,10 +62,12 @@ const filters: Filter[] = [
 const paymentFilters: PaymentFilter[] = ["ALL", "PAID", "UNPAID", "FAILED"];
 
 export default function CustomerOrdersPage() {
+  const { data: session, isPending } = authClient.useSession();
+
+  const isInactive = session?.user?.status === "inactive";
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
 
@@ -93,8 +97,19 @@ export default function CustomerOrdersPage() {
   }
 
   useEffect(() => {
-    void fetchOrders();
-  }, []);
+    if (!isPending && session?.user && !isInactive) {
+      void fetchOrders();
+    }
+  }, [isPending, session?.user, isInactive]);
+
+  useEffect(() => {
+    if (!isPending && isInactive) {
+      toast.error("Your account is inactive. Please request activation.", {
+        id: "account-inactive",
+        duration: 3000,
+      });
+    }
+  }, [isPending, isInactive]);
 
   // Search and filter
   const filteredOrders = useMemo(() => {
@@ -203,12 +218,22 @@ export default function CustomerOrdersPage() {
     },
   ];
 
-  // Loading state
+  // Session loading
+  if (isPending) {
+    return <OrdersSkeleton />;
+  }
+
+  // Inactive account
+  if (isInactive) {
+    return <AccountInactive />;
+  }
+
+  // Orders loading
   if (loading) {
     return <OrdersSkeleton />;
   }
 
-  // Fetch error state
+  // Fetch error
   if (error) {
     return <OrdersError onRetry={() => void fetchOrders()} />;
   }

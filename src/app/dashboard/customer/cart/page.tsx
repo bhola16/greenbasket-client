@@ -14,15 +14,17 @@ import {
   ShoppingCart,
   Trash2,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 
+import { authClient } from "@/lib/auth-client";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AccountInactive } from "../AccountInactive";
 
 const money = (amount: number) =>
   `৳${amount.toLocaleString("en-BD", {
@@ -47,6 +49,17 @@ export default function CustomerCartPage() {
   const [retrying, setRetrying] = useState(false);
 
   const isProcessing = updatingId !== null || removingId !== null;
+  const { data: session, isPending } = authClient.useSession();
+  const isInactive = session?.user?.status === "inactive";
+
+  useEffect(() => {
+    if (isInactive) {
+      toast.error("Your account is inactive. Please visit your dashboard.", {
+        id: "account-inactive",
+        duration: 3000,
+      });
+    }
+  }, [isInactive]);
 
   const handleRetry = async () => {
     if (retrying) return;
@@ -96,8 +109,13 @@ export default function CustomerCartPage() {
   };
 
   // Loading state
-  if (loading || retrying) {
+  if (isPending || loading || retrying) {
     return <CartSkeleton />;
+  }
+
+  // Account inactive state
+  if (isInactive) {
+    return <AccountInactive />;
   }
 
   // Fetch error state

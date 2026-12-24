@@ -2,49 +2,54 @@
 
 import {
   AlertCircle,
+  ArrowRight,
   Banknote,
   CheckCircle2,
   Clock,
+  Clock3,
+  Loader2,
   Package,
   RefreshCw,
+  Send,
+  ShieldAlert,
   ShoppingBag,
   ShoppingCart,
   XCircle,
-  ArrowRight,
 } from "lucide-react";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-} from "recharts";
-
-import {
+  getActivationStatus,
   getCustomerOverview,
+  requestCustomerActivation,
   type CustomerOverview,
 } from "@/lib/customer/customer-api";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
-  CardDescription,
 } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { authClient } from "@/lib/auth-client";
 import { toast } from "sonner";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -56,8 +61,7 @@ const STATUS_COLORS: Record<string, string> = {
   CANCELLED: "#ef4444",
 };
 
-const formatCurrency = (value: number) =>
-  `৳${value.toLocaleString("en-BD")}`;
+const formatCurrency = (value: number) => `৳${value.toLocaleString("en-BD")}`;
 
 const formatDate = (date: string) =>
   new Date(date).toLocaleDateString("en-GB", {
@@ -107,40 +111,68 @@ function OverviewSkeleton() {
 }
 
 export default function CustomerOverviewPage() {
-  const [overview, setOverview] =
-    useState<CustomerOverview | null>(null);
+  const [overview, setOverview] = useState<CustomerOverview | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  const loadOverview = useCallback(
-    async (signal?: AbortSignal) => {
-      try {
-        setError("");
+  const { data: session, isPending } = authClient.useSession();
 
-        const data = await getCustomerOverview(signal);
+  const [requesting, setRequesting] = useState(false);
 
-        if (!signal?.aborted) {
-          setOverview(data);
-        }
-      } catch {
-        if (signal?.aborted) return;
+  const [requested, setRequested] = useState(false);
 
-        setError("Failed to load customer overview.");
+useEffect(() => {
+  if (!session?.user?.id || session.user.status !== "inactive") return;
 
-        toast.error("Failed to load customer overview", {
-          id: "customer-overview-error",
-        });
-      } finally {
-        if (!signal?.aborted) {
-          setLoading(false);
-          setRefreshing(false);
-        }
+  const fetchStatus = async () => {
+    try {
+      const data = await getActivationStatus();
+
+      setRequested(data.activationRequestStatus === "pending");
+    } catch (error) {
+      console.error("Activation status error:", error);
+    }
+  };
+
+  void fetchStatus();
+}, [session?.user?.id, session?.user?.status]);
+
+  const isInactive =
+    session?.user?.status === "inactive" ||
+    error.toLowerCase().includes("inactive");
+
+  const loadOverview = useCallback(async (signal?: AbortSignal) => {
+    try {
+      setError("");
+
+      const data = await getCustomerOverview(signal);
+
+      if (!signal?.aborted) {
+        setOverview(data);
       }
-    },
-    []
-  );
+    } catch (error) {
+      if (signal?.aborted) return;
+
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Failed to load customer overview.";
+
+      setError(message);
+      setOverview(null);
+
+      if (!message.toLowerCase().includes("inactive")) {
+        toast.error(message);
+      }
+    } finally {
+      if (!signal?.aborted) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -150,6 +182,15 @@ export default function CustomerOverviewPage() {
     return () => controller.abort();
   }, [loadOverview]);
 
+  useEffect(() => {
+    if (!isPending && isInactive) {
+      toast.error("Your account is inactive. Request activation below.", {
+        id: "account-inactive",
+        duration: 3000,
+      });
+    }
+  }, [isPending, isInactive]);
+
   const handleRefresh = async () => {
     if (refreshing) return;
 
@@ -157,8 +198,101 @@ export default function CustomerOverviewPage() {
     await loadOverview();
   };
 
-  if (loading) {
+  const handleActivationRequest = async () => {
+    if (requesting || requested) return;
+
+    try {
+      setRequesting(true);
+
+      const result = await requestCustomerActivation();
+
+      setRequested(true);
+
+      toast.success(result.message);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to submit activation request.",
+      );
+    } finally {
+      setRequesting(false);
+    }
+  };
+
+
+
+  if (isPending || loading) {
     return <OverviewSkeleton />;
+  }
+
+  if (isInactive) {
+    return (
+      <div className="flex min-h-[65vh] items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md rounded-3xl border bg-card p-8 text-center shadow-lg">
+          {requested ? (
+            <>
+              <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-green-50 ring-8 ring-green-50/50 dark:bg-green-950 dark:ring-green-950/50">
+                <CheckCircle2 className="size-12 text-green-600 dark:text-green-400" />
+              </div>
+
+              <h1 className="mt-8 text-2xl font-bold tracking-tight">
+                Activation Request Submitted
+              </h1>
+
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                Your activation request has been successfully submitted. Please
+                wait for admin approval.
+              </p>
+
+              <div className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-400">
+                <Clock3 className="size-4" />
+                Pending Admin Approval
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-amber-50 ring-8 ring-amber-50/50 dark:bg-amber-950 dark:ring-amber-950/50">
+                <ShieldAlert className="size-12 text-amber-600 dark:text-amber-400" />
+              </div>
+
+              <h1 className="mt-8 text-2xl font-bold tracking-tight">
+                Account Inactive
+              </h1>
+
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                Your account is currently inactive. Please request account
+                activation to restore access to your account.
+              </p>
+
+              <Button
+                size="lg"
+                className="mt-6 w-full bg-green-600 hover:bg-green-700"
+                disabled={requesting}
+                onClick={handleActivationRequest}>
+                {requesting ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Send className="size-4" />
+                )}
+
+                {requesting ? "Submitting..." : "Request Account Activation"}
+              </Button>
+            </>
+          )}
+
+          <Button
+            nativeButton={false}
+            variant="outline"
+            size="lg"
+            className="mt-3 w-full"
+            render={<Link href="/shop" />}>
+            <ShoppingBag className="size-4" />
+            Back to Shop
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   if (error || !overview) {
@@ -166,7 +300,7 @@ export default function CustomerOverviewPage() {
       <div className="flex min-h-[65vh] items-center justify-center p-4">
         <Card className="w-full max-w-md border-destructive/20 shadow-sm">
           <CardContent className="flex flex-col items-center px-6 py-12 text-center">
-            <div className="mb-5 flex size-20 items-center justify-center rounded-full bg-red-100 dark:bg-red-950/40">
+            <div className="mb-5 flex ring-8 size-20 items-center justify-center rounded-full bg-red-100 dark:bg-red-950/40">
               <AlertCircle className="size-10 text-red-500" />
             </div>
 
@@ -175,8 +309,7 @@ export default function CustomerOverviewPage() {
             </h2>
 
             <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">
-              We couldn&apos;t load your dashboard data. Please check your
-              internet connection and try again.
+              {error || "Failed to load dashboard data. Please try again."}
             </p>
 
             <Button
@@ -249,20 +382,14 @@ export default function CustomerOverviewPage() {
           <Button
             variant="outline"
             disabled={refreshing}
-            onClick={handleRefresh}
-          >
+            onClick={handleRefresh}>
             <RefreshCw
-              className={`mr-2 size-4 ${
-                refreshing ? "animate-spin" : ""
-              }`}
+              className={`mr-2 size-4 ${refreshing ? "animate-spin" : ""}`}
             />
             Refresh
           </Button>
 
-          <Button
-            nativeButton={false}
-            render={<Link href="/shop" />}
-          >
+          <Button nativeButton={false} render={<Link href="/shop" />}>
             <ShoppingCart className="mr-2 size-4" />
             Shop Now
           </Button>
@@ -287,9 +414,7 @@ export default function CustomerOverviewPage() {
                   </div>
                 </div>
 
-                <h2 className="mt-3 text-3xl font-bold">
-                  {stat.value}
-                </h2>
+                <h2 className="mt-3 text-3xl font-bold">{stat.value}</h2>
               </CardContent>
             </Card>
           );
@@ -319,14 +444,11 @@ export default function CustomerOverviewPage() {
                         nameKey="name"
                         innerRadius={65}
                         outerRadius={100}
-                        paddingAngle={3}
-                      >
+                        paddingAngle={3}>
                         {overview.orderStatus.map((item) => (
                           <Cell
                             key={item.name}
-                            fill={
-                              STATUS_COLORS[item.name] || "#94a3b8"
-                            }
+                            fill={STATUS_COLORS[item.name] || "#94a3b8"}
                           />
                         ))}
                       </Pie>
@@ -340,8 +462,7 @@ export default function CustomerOverviewPage() {
                   {overview.orderStatus.map((item) => (
                     <div
                       key={item.name}
-                      className="flex items-center justify-between text-sm"
-                    >
+                      className="flex items-center justify-between text-sm">
                       <div className="flex items-center gap-2">
                         <span
                           className="size-3 rounded-full"
@@ -356,9 +477,7 @@ export default function CustomerOverviewPage() {
                         </span>
                       </div>
 
-                      <span className="font-semibold">
-                        {item.value}
-                      </span>
+                      <span className="font-semibold">{item.value}</span>
                     </div>
                   ))}
                 </div>
@@ -391,8 +510,7 @@ export default function CustomerOverviewPage() {
                       right: 10,
                       left: 0,
                       bottom: 5,
-                    }}
-                  >
+                    }}>
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
@@ -405,15 +523,10 @@ export default function CustomerOverviewPage() {
                       tickLine={false}
                     />
 
-                    <YAxis
-                      tick={{ fontSize: 11 }}
-                      tickLine={false}
-                    />
+                    <YAxis tick={{ fontSize: 11 }} tickLine={false} />
 
                     <Tooltip
-                      formatter={(value) =>
-                        formatCurrency(Number(value))
-                      }
+                      formatter={(value) => formatCurrency(Number(value))}
                     />
 
                     <Bar
@@ -441,16 +554,13 @@ export default function CustomerOverviewPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <CardTitle>Recent Orders</CardTitle>
-              <CardDescription>
-                Your latest five orders.
-              </CardDescription>
+              <CardDescription>Your latest five orders.</CardDescription>
             </div>
 
             <Button
               variant="outline"
               nativeButton={false}
-              render={<Link href="/dashboard/customer/orders" />}
-            >
+              render={<Link href="/dashboard/customer/orders" />}>
               View All
               <ArrowRight className="ml-2 size-4" />
             </Button>
@@ -462,14 +572,9 @@ export default function CustomerOverviewPage() {
             <div className="flex flex-col items-center gap-4 py-10">
               <Package className="size-12 text-muted-foreground" />
 
-              <p className="text-muted-foreground">
-                No orders yet.
-              </p>
+              <p className="text-muted-foreground">No orders yet.</p>
 
-              <Button
-                nativeButton={false}
-                render={<Link href="/shop" />}
-              >
+              <Button nativeButton={false} render={<Link href="/shop" />}>
                 Start Shopping
               </Button>
             </div>
@@ -488,10 +593,7 @@ export default function CustomerOverviewPage() {
 
                 <tbody>
                   {overview.recentOrders.map((order) => (
-                    <tr
-                      key={order._id}
-                      className="border-b last:border-0"
-                    >
+                    <tr key={order._id} className="border-b last:border-0">
                       <td className="px-3 py-4 font-medium">
                         #{order._id.slice(-8).toUpperCase()}
                       </td>
@@ -505,9 +607,7 @@ export default function CustomerOverviewPage() {
                       </td>
 
                       <td className="px-3 py-4">
-                        <Badge
-                          className={getStatusStyle(order.orderStatus)}
-                        >
+                        <Badge className={getStatusStyle(order.orderStatus)}>
                           {order.orderStatus.replaceAll("_", " ")}
                         </Badge>
                       </td>
@@ -520,8 +620,7 @@ export default function CustomerOverviewPage() {
                               : order.paymentStatus === "FAILED"
                                 ? "bg-red-100 text-red-700"
                                 : "bg-yellow-100 text-yellow-700"
-                          }
-                        >
+                          }>
                           {order.paymentStatus}
                         </Badge>
                       </td>
