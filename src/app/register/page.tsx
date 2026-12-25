@@ -125,7 +125,7 @@ export default function RegisterPage() {
           <div className="relative z-10">
             <Link href="/" className="flex items-center gap-3">
               <Image
-                src="/images/greenbasket.png"
+                src="/images/hero/greenBasket.png"
                 alt="GreenBasket"
                 width={48}
                 height={48}
@@ -165,7 +165,7 @@ export default function RegisterPage() {
             <Link href="/" className="mb-2 flex items-center gap-2 md:hidden">
               <div className="mx-auto flex  items-center justify-center">
                 <Image
-                  src="/images/hero/greenbasket.png"
+                  src="/images/hero/greenBasket.png"
                   alt="GreenBasket"
                   width={38}
                   height={38}
