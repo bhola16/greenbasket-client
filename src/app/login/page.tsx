@@ -130,7 +130,7 @@ function LoginForm() {
 
           <Link href="/" className="relative flex items-center gap-3">
             <Image
-              src="/images/hero/greenbasket.png"
+              src="/images/greenbasket.png"
               alt="GreenBasket"
               width={48}
               height={48}
@@ -165,10 +165,21 @@ function LoginForm() {
         <div className="flex items-center justify-center p-6 sm:p-10 lg:p-14">
           <div className="w-full max-w-md space-y-7">
             <div className="space-y-2 text-center md:text-left">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-green-100 text-green-700 md:hidden dark:bg-green-950 dark:text-green-400">
-                <Leaf className="h-8 w-8" />
-              </div>
-
+              <Link
+                href="/"
+                className="mb-4 gap-2 md:hidden">
+                <div className="mx-auto flex  items-center justify-center">
+                  <Image
+                    src="/images/hero/greenbasket.png"
+                    alt="GreenBasket"
+                    width={38}
+                    height={38}
+                  />
+                  <span className="text-xl font-bold text-green-600">
+                    GreenBasket
+                  </span>
+                </div>
+              </Link>
               <h2 className="text-3xl font-bold tracking-tight">
                 Welcome Back!
               </h2>

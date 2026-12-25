@@ -125,7 +125,7 @@ export default function RegisterPage() {
           <div className="relative z-10">
             <Link href="/" className="flex items-center gap-3">
               <Image
-                src="/images/hero/greenbasket.png"
+                src="/images/greenbasket.png"
                 alt="GreenBasket"
                 width={48}
                 height={48}
@@ -162,27 +162,25 @@ export default function RegisterPage() {
         {/* Registration Form */}
         <section className="p-5 sm:p-8 lg:p-10">
           <div className="mb-6">
-            <Link href="/" className="mb-4 flex items-center gap-2 md:hidden">
-              <Image
-                src="/images/hero/greenbasket.png"
-                alt="GreenBasket"
-                width={38}
-                height={38}
-              />
-              <span className="text-xl font-bold text-green-600">
-                GreenBasket
-              </span>
+            <Link href="/" className="mb-2 flex items-center gap-2 md:hidden">
+              <div className="mx-auto flex  items-center justify-center">
+                <Image
+                  src="/images/hero/greenbasket.png"
+                  alt="GreenBasket"
+                  width={38}
+                  height={38}
+                />
+                <span className="text-xl font-bold text-green-600">
+                  GreenBasket
+                </span>
+              </div>
             </Link>
 
-            <div className="mb-3 flex size-11 items-center justify-center rounded-xl bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400">
-              <Leaf size={24} />
-            </div>
-
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            <h2 className="text-2xl flex justify-center items-center font-bold tracking-tight sm:text-3xl">
               Create an account
             </h2>
 
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-1 flex justify-center items-center text-sm text-muted-foreground">
               Join GreenBasket and start shopping fresh.
             </p>
           </div>
