@@ -250,9 +250,6 @@ export default function AdminDashboard() {
   }));
 
   // Loading state
-  if (loading) {
-    return <AdminDashboardSkeleton />;
-  }
 
   if (isInactive) {
     return (
@@ -304,6 +301,10 @@ export default function AdminDashboard() {
         </Card>
       </div>
     );
+  }
+
+  if (loading) {
+    return <AdminDashboardSkeleton />;
   }
 
   // API error

@@ -380,14 +380,15 @@ function CartError({ onRetry }: { onRetry: () => void }) {
         </Button>
 
         <Button
-          nativeButton={false}
-          variant="outline"
-          size="lg"
-          className="mt-3 w-full"
-          render={<Link href="/shop" />}>
-          <ShoppingBag className="size-4" />
-          Back to Shop
-        </Button>
+  nativeButton={false}
+  variant="outline"
+  size="lg"
+  className="mt-3 w-full"
+  render={<Link href="/dashboard/customer" />}
+>
+  <ShoppingBag className="size-4" />
+  Back to Dashboard
+</Button>
       </div>
     </div>
   );

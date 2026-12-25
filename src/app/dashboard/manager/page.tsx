@@ -274,16 +274,6 @@ export default function ManagerOverviewPage() {
               </Button>
             </>
           )}
-
-          <Button
-            nativeButton={false}
-            variant="outline"
-            size="lg"
-            className="mt-3 w-full"
-            render={<Link href="/shop" />}>
-            <ShoppingBag className="size-4" />
-            Back to Shop
-          </Button>
         </div>
       </div>
     );

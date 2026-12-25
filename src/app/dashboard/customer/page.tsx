@@ -123,21 +123,21 @@ export default function CustomerOverviewPage() {
 
   const [requested, setRequested] = useState(false);
 
-useEffect(() => {
-  if (!session?.user?.id || session.user.status !== "inactive") return;
+  useEffect(() => {
+    if (!session?.user?.id || session.user.status !== "inactive") return;
 
-  const fetchStatus = async () => {
-    try {
-      const data = await getActivationStatus();
+    const fetchStatus = async () => {
+      try {
+        const data = await getActivationStatus();
 
-      setRequested(data.activationRequestStatus === "pending");
-    } catch (error) {
-      console.error("Activation status error:", error);
-    }
-  };
+        setRequested(data.activationRequestStatus === "pending");
+      } catch (error) {
+        console.error("Activation status error:", error);
+      }
+    };
 
-  void fetchStatus();
-}, [session?.user?.id, session?.user?.status]);
+    void fetchStatus();
+  }, [session?.user?.id, session?.user?.status]);
 
   const isInactive =
     session?.user?.status === "inactive" ||
@@ -220,8 +220,6 @@ useEffect(() => {
     }
   };
 
-
-
   if (isPending || loading) {
     return <OverviewSkeleton />;
   }
@@ -299,12 +297,12 @@ useEffect(() => {
     return (
       <div className="flex min-h-[65vh] items-center justify-center p-4">
         <Card className="w-full max-w-md border-destructive/20 shadow-sm">
-          <CardContent className="flex flex-col items-center px-6 py-12 text-center">
-            <div className="mb-5 flex ring-8 size-20 items-center justify-center rounded-full bg-red-100 dark:bg-red-950/40">
-              <AlertCircle className="size-10 text-red-500" />
+          <CardContent className="flex flex-col items-center px-6 py-8 text-center">
+            <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-red-50 ring-8 ring-red-50/50 dark:bg-red-950 dark:ring-red-950/50">
+              <AlertCircle className="size-12 text-red-600 dark:text-red-400" />
             </div>
 
-            <h2 className="text-2xl font-bold tracking-tight">
+            <h2 className="text-2xl mt-8 font-bold tracking-tight">
               Unable to Load Overview
             </h2>
 
@@ -315,7 +313,7 @@ useEffect(() => {
             <Button
               onClick={handleRefresh}
               disabled={refreshing}
-              className="mt-6 gap-2 bg-green-600 text-white hover:bg-green-700">
+              className="mt-6 w-full bg-green-600 hover:bg-green-700">
               <RefreshCw
                 className={`size-4 ${refreshing ? "animate-spin" : ""}`}
               />

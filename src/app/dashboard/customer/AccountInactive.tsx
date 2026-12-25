@@ -17,7 +17,7 @@ export function AccountInactive() {
 
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
           Your account is currently inactive. Please visit your dashboard to
-          request account activation before accessing your cart.
+          request account activation.
         </p>
 
         <Button

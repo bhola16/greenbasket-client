@@ -45,6 +45,7 @@ import {
   cancelCustomerOrder,
   getCustomerOrders,
 } from "@/lib/customer/customer-api";
+import Link from "next/link";
 
 type Filter = "ALL" | OrderStatus;
 type PaymentFilter = "ALL" | PaymentStatus;
@@ -468,6 +469,15 @@ function OrdersError({ onRetry }: { onRetry: () => void }) {
           onClick={onRetry}>
           <RotateCw className="size-4" />
           Try Again
+        </Button>
+        <Button
+          nativeButton={false}
+          variant="outline"
+          size="lg"
+          className="mt-3 w-full"
+          render={<Link href="/dashboard/customer" />}>
+          <ShoppingBag className="size-4" />
+          Back to Dashboard
         </Button>
       </div>
     </div>
